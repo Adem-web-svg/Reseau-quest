@@ -1,0 +1,1634 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Réseau Quest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout : une colonne de jeu (max 940px) ; accueil = grille de « mondes » façon baie de brassage, LED par question. */
+:root{
+  --bg:#eef3f2; --surface:#ffffff; --surface-2:#e3ebe9; --ink:#0f1f1d; --muted:#566a66; --line:#cfdbd8;
+  --accent:#0d6e66; --accent-ink:#ffffff; --accent-soft:#d3ebe7;
+  --xp:#a35a07; --xp-soft:#f7e6cc; --good:#16793a; --good-soft:#d8efdf; --bad:#b42323; --bad-soft:#f6dcdc; --warn:#8a5a00;
+  --term-bg:#0c1a18; --term-fg:#cdeee8; --term-dim:#6e958f; --term-ok:#6fe39a; --term-bad:#ff8b8b; --term-warn:#ffc96b;
+  --f-display:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --f-body:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0a1413; --surface:#111e1c; --surface-2:#172825; --ink:#e3efed; --muted:#8ea6a1; --line:#25403b;
+  --accent:#3cc2ae; --accent-ink:#04201b; --accent-soft:#163a35;
+  --xp:#f2b257; --xp-soft:#3a2a12; --good:#5fd88a; --good-soft:#143322; --bad:#ff8080; --bad-soft:#3d1a1a; --warn:#f0c060;
+  --term-bg:#050d0c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0a1413; --surface:#111e1c; --surface-2:#172825; --ink:#e3efed; --muted:#8ea6a1; --line:#25403b;
+  --accent:#3cc2ae; --accent-ink:#04201b; --accent-soft:#163a35;
+  --xp:#f2b257; --xp-soft:#3a2a12; --good:#5fd88a; --good-soft:#143322; --bad:#ff8080; --bad-soft:#3d1a1a; --warn:#f0c060;
+  --term-bg:#050d0c; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--f-body);margin:0}
+.wrap{max-width:940px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 64px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.15}
+code{font-family:var(--f-mono);font-size:.9em;background:var(--surface-2);padding:.08em .35em;border-radius:4px}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.muted{color:var(--muted)}
+.label{font:600 11px/1 var(--f-body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+
+/* Barre du joueur */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;cursor:pointer}
+.brand b{font:700 20px/1 var(--f-display);letter-spacing:-.01em}
+.brand svg{flex:none}
+.player{display:flex;align-items:center;gap:12px;min-width:0}
+.rank{display:grid;gap:5px;min-width:180px}
+.rank-row{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+.rank-row strong{font-family:var(--f-display)}
+.bar{height:8px;background:var(--surface-2);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--xp);border-radius:99px;transition:width .5s}
+.xpchip{font:600 13px/1 var(--f-mono);color:var(--xp);background:var(--xp-soft);padding:7px 9px;border-radius:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Accueil */
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:stretch;margin-bottom:28px}
+.hero h1{font-size:clamp(30px,5vw,44px);letter-spacing:-.02em}
+.hero p{margin:10px 0 0;max-width:46ch;color:var(--muted)}
+.prompt{background:var(--term-bg);color:var(--term-fg);font:13px/1.65 var(--f-mono);border-radius:10px;padding:14px 16px;overflow:hidden;min-width:0}
+.prompt .d{color:var(--term-dim)} .prompt .o{color:var(--term-ok)}
+.cursor{display:inline-block;width:.6em;height:1.05em;background:var(--term-fg);vertical-align:-2px;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:30px}
+.mode{display:grid;gap:6px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;cursor:pointer;transition:border-color .15s,transform .15s}
+.mode:hover{border-color:var(--accent);transform:translateY(-1px)}
+.mode h3{font-size:17px}
+.mode p{margin:0;font-size:13px;color:var(--muted)}
+.mode .label{color:var(--accent)}
+.mode[disabled]{opacity:.55;cursor:not-allowed;transform:none}
+.sec-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.sec-head h2{font-size:21px}
+.worlds{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.world{display:grid;gap:10px;align-content:start;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;cursor:pointer;transition:border-color .15s}
+.world:hover{border-color:var(--accent)}
+.world-h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.world h3{font-size:17px}
+.world p{margin:0;font-size:13px;color:var(--muted)}
+.tag{font:600 11px/1 var(--f-body);letter-spacing:.04em;padding:5px 7px;border-radius:5px;white-space:nowrap;background:var(--surface-2);color:var(--muted)}
+.tag.lv-b{background:var(--accent-soft);color:var(--accent)}
+.tag.lv-m{background:var(--xp-soft);color:var(--xp)}
+.tag.lv-a{background:var(--bad-soft);color:var(--bad)}
+.ctxbox{background:var(--accent-soft);border-radius:10px;padding:10px 14px}
+.ctxbox summary{cursor:pointer;font:600 12px/1.4 var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.ctxbox p{margin:8px 0 2px;font-size:14.5px;line-height:1.6}
+.leds{display:flex;flex-wrap:wrap;gap:4px}
+.led{width:12px;height:7px;border-radius:2px;background:var(--surface-2);border:1px solid var(--line)}
+.led.on{background:var(--good);border-color:var(--good)}
+.led.ko{background:var(--bad-soft);border-color:var(--bad)}
+.world-f{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.done-badge{color:var(--good);font-weight:600}
+
+/* Monde */
+.back{background:none;border:0;padding:6px 0;color:var(--muted);cursor:pointer;font-size:14px}
+.back:hover{color:var(--ink)}
+.whead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:6px 0 18px}
+.whead h1{font-size:clamp(26px,4vw,34px)}
+.stages{display:grid;gap:8px}
+.stage{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
+.stage:hover{border-color:var(--accent)}
+.stage .num{font:600 13px/1 var(--f-mono);color:var(--muted);width:2.2em}
+.stage .qt{font-size:14px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.stage .st{font:600 12px/1 var(--f-mono);white-space:nowrap}
+.kind{display:inline-block;font:600 10.5px/1 var(--f-body);letter-spacing:.07em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
+
+/* Jeu */
+.playbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.progress{display:flex;align-items:center;gap:10px;font:600 13px/1 var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.progress .bar{width:120px}
+.progress .bar i{background:var(--accent)}
+.lives{font-size:16px;letter-spacing:2px;color:var(--bad)}
+.streak{font:600 12px/1 var(--f-mono);color:var(--xp)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,26px);display:grid;gap:16px}
+.card>*,#body,#fb,.termbox{min-width:0}
+.qhead{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.qtext{font:500 clamp(17px,2.3vw,20px)/1.4 var(--f-display);margin:0;text-wrap:pretty}
+.term{background:var(--term-bg);color:var(--term-fg);font:13px/1.55 var(--f-mono);border-radius:9px;padding:12px 14px;overflow-x:auto;white-space:pre;margin:0}
+.termbox{background:var(--term-bg);border-radius:9px;padding:10px 12px 12px;display:grid;gap:6px}
+.termbox .ctx{font:12px/1 var(--f-mono);color:var(--term-dim)}
+.cmdin{width:100%;min-height:120px;resize:vertical;background:transparent;border:0;color:var(--term-fg);caret-color:var(--term-ok);font:14px/1.6 var(--f-mono);padding:4px 2px;outline:none}
+.cmdin.one{min-height:46px}
+.cmdin::placeholder{color:var(--term-dim)}
+.termbox:focus-within{box-shadow:0 0 0 3px var(--accent)}
+.txtin{width:100%;font:500 16px/1.4 var(--f-mono);padding:12px 14px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;transition:border-color .12s}
+.opt:hover:not([disabled]){border-color:var(--accent)}
+.opt .k{font:600 13px/1.5 var(--f-mono);color:var(--muted);flex:none}
+.opt.wrong{border-color:var(--bad);background:var(--bad-soft);text-decoration:line-through;text-decoration-color:var(--bad)}
+.opt.elim{opacity:.4}
+.opt.right{border-color:var(--good);background:var(--good-soft)}
+.opt[disabled]{cursor:default}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:10px 16px;font-weight:600;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.hint{background:var(--xp-soft);color:var(--xp);border-color:transparent}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.kbd{font:11px/1 var(--f-mono);color:var(--muted)}
+.fb{display:grid;gap:12px}
+.fb:empty{display:none}
+.msg{border-radius:10px;padding:12px 14px;display:grid;gap:8px}
+.msg.bad{background:var(--bad-soft);border:1px solid color-mix(in srgb,var(--bad) 40%,transparent)}
+.msg.ok{background:var(--good-soft);border:1px solid color-mix(in srgb,var(--good) 40%,transparent)}
+.msg.rev{background:var(--surface-2);border:1px solid var(--line)}
+.msg h4{margin:0;font:600 16px/1.3 var(--f-display)}
+.msg p{margin:0}
+.hints{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.hints li{background:var(--xp-soft);color:var(--ink);border-radius:8px;padding:9px 12px;font-size:14px}
+.hints li b{color:var(--xp)}
+.echo .r{display:block}
+.echo .r.ok::before{content:"✓ ";color:var(--term-ok)}
+.echo .r.bad{color:var(--term-bad)} .echo .r.bad::before{content:"✗ "}
+.echo .r.order{color:var(--term-warn)} .echo .r.order::before{content:"↕ "}
+.echo .r.ign,.echo .r.dup,.echo .r.opt{color:var(--term-dim)} .echo .r.ign::before,.echo .r.dup::before,.echo .r.opt::before{content:"· "}
+.legend{font-size:12px;color:var(--muted)}
+.gain{font:700 15px/1 var(--f-mono);color:var(--xp)}
+.lvlup{font:600 14px/1.3 var(--f-display);color:var(--xp)}
+
+/* Ordre / association */
+.seq{display:grid;gap:6px;min-height:52px;padding:8px;border:1px dashed var(--line);border-radius:10px;counter-reset:s}
+.seq:empty::before{content:"Clique sur les pièces dans l’ordre…";color:var(--muted);font-size:14px;padding:6px}
+.chip{display:flex;gap:10px;align-items:center;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 12px;cursor:pointer;font-size:14px}
+.chip:hover:not([disabled]){border-color:var(--accent)}
+.seq .chip{counter-increment:s;background:var(--accent-soft);border-color:transparent}
+.seq .chip::before{content:counter(s);font:600 12px/1 var(--f-mono);color:var(--accent);min-width:1.4em}
+.seq .chip.okp{background:var(--good-soft)}
+.seq .chip.kop{background:var(--bad-soft)}
+.pool{display:flex;flex-wrap:wrap;gap:8px}
+.pool:empty{display:none}
+.pairs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.col{display:grid;gap:8px;align-content:start}
+.mitem{text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;font-size:14px;min-width:0;overflow-wrap:anywhere}
+.mitem.l{font-family:var(--f-mono);font-size:13px}
+.mitem:hover:not([disabled]){border-color:var(--accent)}
+.mitem.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.mitem.locked{background:var(--good-soft);border-color:transparent;cursor:default}
+.mitem.flash{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.mitem .pn{font:600 11px/1 var(--f-mono);color:var(--good);margin-right:6px}
+
+/* Fin */
+.end{text-align:left;display:grid;gap:16px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{background:var(--bg);border-radius:10px;padding:12px}
+.stat b{display:block;font:700 26px/1.1 var(--f-display);font-variant-numeric:tabular-nums}
+.foot{margin-top:34px;font-size:12px;color:var(--muted);display:flex;gap:8px 16px;flex-wrap:wrap;justify-content:space-between}
+.linkbtn{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:12px}
+.reset-box{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;font-size:14px;z-index:20;max-width:calc(100% - 32px)}
+
+@media (max-width:720px){
+  .hero{grid-template-columns:minmax(0,1fr)}
+  .modes{grid-template-columns:minmax(0,1fr)}
+  .rank{min-width:140px}
+}
+@media (max-width:460px){
+  .pairs{grid-template-columns:minmax(0,1fr)}
+  .stats{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .progress .bar{width:70px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head><body>
+<div class="wrap"><div id="app"></div></div>
+<script>{
+/* ===== Moteur de correction ===== */
+const norm = s => (s == null ? '' : String(s)).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+const IFP = '(gigabitethernet|gigabit|gig|gi|g|fastethernet|fast|fa|f)';
+const RE_IFP_ALONE = new RegExp('^' + IFP + '$');
+const RE_IFP_NUM = new RegExp('^' + IFP + '(\\d.*)$');
+
+function canonTokens(s) {
+  s = (s || '').toLowerCase().trim();
+  s = s.replace(/^[a-z0-9_.-]+(\([a-z0-9\/.-]+\))?[#>]\s*/, '');
+  s = s.replace(/\s*\|\s*/g, ' | ').replace(/\s*,\s*/g, ',');
+  s = s.replace(/(\d)\s*-\s*(?=\d|fa|gi|g\d|f\d)/g, '$1-');
+  const t = s.split(/\s+/).filter(Boolean), out = [];
+  for (let i = 0; i < t.length; i++) {
+    let x = t[i];
+    if (RE_IFP_ALONE.test(x) && t[i + 1] && /^\d/.test(t[i + 1])) x = x + t[++i];
+    let m = x.match(RE_IFP_NUM);
+    if (m) {
+      const p = m[1][0] === 'g' ? 'gi' : 'fa';
+      x = p + m[2].replace(/-(gigabitethernet|gigabit|gig|gi|g|fastethernet|fast|fa|f)(?=\d)/g, (z, q) => '-' + (q[0] === 'g' ? 'gi' : 'fa'));
+    } else if ((m = x.match(/^vlan(\d+)$/))) { out.push('vlan'); x = m[1]; }
+    out.push(x);
+  }
+  return out;
+}
+
+function tokMatch(u, e) {
+  if (e === '*') return true;
+  if (e[0] === '=') return u === e.slice(1);
+  if (u === e) return true;
+  if (/[\d.,\/:|]/.test(e) || e[0] === '-') return false;
+  return u.length >= 2 && e.startsWith(u);
+}
+
+function lineMatches(user, spec) {
+  const alts = Array.isArray(spec) ? spec : [spec];
+  const ut = canonTokens(user);
+  if (!ut.length) return false;
+  return alts.some(a => {
+    const et = canonTokens(a);
+    return et.length === ut.length && et.every((e, i) => tokMatch(ut[i], e));
+  });
+}
+
+const IGN = ['configure terminal', 'configure t', 'enable', 'exit', 'end', 'write', 'write memory', 'do write', 'do write memory',
+  'copy running-config startup-config', 'do copy running-config startup-config', 'disable'];
+const isIgn = s => IGN.some(sp => lineMatches(s, sp));
+
+function evalCmd(q, text) {
+  const L = q.lines, n = L.length;
+  const after = L.map((l, i) => l[2] ? l[2] : (q.seq && i > 0 ? [i - 1] : []));
+  const matched = new Set(), rows = [];
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const s = raw.trim();
+    if (!s) continue;
+    let idx = -1, blocked = false;
+    for (let i = 0; i < n; i++) {
+      if (matched.has(i)) continue;
+      if (lineMatches(s, L[i][0])) {
+        if (after[i].every(a => matched.has(a))) { idx = i; break; }
+        blocked = true;
+      }
+    }
+    if (idx >= 0) { matched.add(idx); rows.push({ text: s, st: 'ok' }); }
+    else if (L.some((l, i) => matched.has(i) && lineMatches(s, l[0]))) rows.push({ text: s, st: 'dup' });
+    else if (blocked) rows.push({ text: s, st: 'order' });
+    else if ((q.opt || []).some(sp => lineMatches(s, sp))) rows.push({ text: s, st: 'opt' });
+    else if (isIgn(s)) rows.push({ text: s, st: 'ign' });
+    else rows.push({ text: s, st: 'bad' });
+  }
+  const missing = [];
+  for (let i = 0; i < n; i++) if (!matched.has(i)) missing.push(i);
+  const hasBad = rows.some(r => r.st === 'bad'), hasOrder = rows.some(r => r.st === 'order');
+  return { ok: !missing.length && !hasBad && !hasOrder, rows, missing, hasBad, hasOrder };
+}
+
+function evalTxt(q, ans) {
+  const a = norm(ans).replace(/^[\s"'«]+|[\s.,;:!?"'»]+$/g, '');
+  if (!a) return null;
+  return q.accept.some(x => Array.isArray(x) ? x.every(w => a.includes(norm(w))) : norm(x) === a);
+}
+
+/* ===== Générateur IPv4 ===== */
+const n2ip = n => [24, 16, 8, 0].map(s => (n >>> s) & 255).join('.');
+const maskN = c => c === 0 ? 0 : (0xFFFFFFFF << (32 - c)) >>> 0;
+const ri = (a, b, r) => a + Math.floor((r || Math.random)() * (b - a + 1));
+
+function genIp(kind, r) {
+  r = r || Math.random;
+  const base = [
+    () => [192, 168, ri(0, 254, r), ri(1, 254, r)],
+    () => [10, ri(0, 254, r), ri(0, 254, r), ri(1, 254, r)],
+    () => [172, ri(16, 31, r), ri(0, 254, r), ri(1, 254, r)]
+  ][ri(0, 2, r)]();
+  const ip = ((base[0] << 24) | (base[1] << 16) | (base[2] << 8) | base[3]) >>> 0;
+  const c = kind === 'mask' || kind === 'cidr' ? ri(16, 30, r) : ri(20, 30, r);
+  const m = maskN(c), net = (ip & m) >>> 0, size = 2 ** (32 - c), bc = (net + size - 1) >>> 0;
+  const oct = c < 24 ? 3 : 4;            // octet "intéressant" (1..4)
+  const blk = 2 ** (8 * oct - c);
+  const ipS = n2ip(ip), mS = n2ip(m);
+  const mOct = mS.split('.')[oct - 1];
+  const v = ipS.split('.')[oct - 1];
+  const h0 = `Le masque /${c} s'écrit ${mS}. L'octet qui « coupe » est le ${oct}e (valeur ${mOct}).`;
+  const h1 = `Taille de bloc = 256 − ${mOct} = ${blk}. Les réseaux commencent à 0, ${blk}, ${blk * 2}, ${blk * 3}…`;
+  const netWhy = `Bloc de ${blk} sur le ${oct}e octet : le plus grand multiple de ${blk} inférieur ou égal à ${v} donne le réseau ${n2ip(net)}/${c}. Diffusion = réseau + bloc − 1 = ${n2ip(bc)}.`;
+  let q;
+  switch (kind) {
+    case 'net': q = { q: `Quelle est l'adresse réseau de \`${ipS}/${c}\` ?`, ans: n2ip(net), h: [h0, h1], why: netWhy }; break;
+    case 'bcast': q = { q: `Quelle est l'adresse de diffusion (broadcast) de \`${ipS}/${c}\` ?`, ans: n2ip(bc), h: [h0, h1 + ` Trouve d'abord le réseau, puis ajoute bloc − 1.`], why: netWhy }; break;
+    case 'first': q = { q: `Quelle est la première adresse utilisable pour un hôte dans le réseau de \`${ipS}/${c}\` ?`, ans: n2ip(net + 1), h: [h0, h1 + ' Première adresse = réseau + 1.'], why: netWhy + ` Première utilisable = ${n2ip(net + 1)}.` }; break;
+    case 'last': q = { q: `Quelle est la dernière adresse utilisable pour un hôte dans le réseau de \`${ipS}/${c}\` ?`, ans: n2ip(bc - 1), h: [h0, h1 + ' Dernière adresse = diffusion − 1.'], why: netWhy + ` Dernière utilisable = ${n2ip(bc - 1)}.` }; break;
+    case 'hosts': q = { q: `Combien d'hôtes utilisables dans un réseau \`/${c}\` ?`, ans: String(size - 2), h: [`Il reste ${32 - c} bits pour les hôtes.`, `2^${32 - c} − 2 (on retire l'adresse réseau et la diffusion).`], why: `2^${32 - c} = ${size} adresses, moins 2 (réseau et diffusion) = ${size - 2} hôtes.` }; break;
+    case 'mask': q = { q: `Écris le masque \`/${c}\` en notation décimale pointée.`, ans: mS, h: [`/${c} = ${c} bits à 1 en partant de la gauche. Chaque octet plein vaut 255.`, `Les valeurs possibles d'un octet partiel : 128, 192, 224, 240, 248, 252, 254.`], why: `${c} bits à 1 donnent ${mS}.` }; break;
+    default: q = { q: `Quelle est la notation CIDR (/n) du masque \`${mS}\` ?`, ans: '/' + c, accept: ['/' + c, String(c)], h: ['Compte les bits à 1 : 255 = 8 bits.', '128=1, 192=2, 224=3, 240=4, 248=5, 252=6, 254=7 bits.'], why: `${mS} contient ${c} bits à 1, donc /${c}.` };
+  }
+  return Object.assign({ t: 'txt', accept: q.accept || [q.ans] }, q);
+}
+
+if (typeof module !== 'undefined') module.exports = { canonTokens, lineMatches, evalCmd, evalTxt, genIp, isIgn };
+/* ===== Contenu ===== */
+const WORLDS = [
+  { id: 'vlan', name: 'VLAN & trunks', tag: 'Bases', blurb: 'Ports d’accès, trunks 802.1Q, VLAN autorisés, VLAN natif.' },
+  { id: 'routage', name: 'Routage', tag: 'Bases', blurb: 'Router-on-a-stick, routes statiques, route par défaut, OSPF.' },
+  { id: 'services', name: 'DHCP & DNS', tag: 'Bases', blurb: 'Pools, relais DHCP, APIPA, enregistrements DNS.' },
+  { id: 'ssh', name: 'Administration & SSH', tag: 'Bases', blurb: 'SVI de management, clés RSA, lignes VTY, sauvegarde.' },
+  { id: 'diag', name: 'Diagnostic', tag: 'Bases', blurb: 'ping, tracert, commandes show, filtres | include.' },
+  { id: 'ip', name: 'Adressage IPv4', tag: 'Bases', blurb: 'Masques, CIDR, sous-réseaux, adresses privées.' },
+  { id: 'modele', name: 'Modèles & protocoles', tag: 'Bases', blurb: 'OSI, TCP/IP, ports, ARP, TCP vs UDP.' },
+  { id: 'systemes', name: 'Windows & Linux', tag: 'Intermédiaire', blurb: 'Active Directory, GPO, commandes Linux, GLPI.' },
+  { id: 'ipv6', name: 'IPv6', tag: 'Intermédiaire', blurb: 'Écriture, types d’adresses, SLAAC, config Cisco.' },
+  { id: 'nat', name: 'NAT & ACL', tag: 'Avancé', blurb: 'PAT, NAT statique, ACL standard et étendues.' },
+  { id: 'stp', name: 'Commutation avancée', tag: 'Avancé', blurb: 'STP, PortFast, EtherChannel, switch de niveau 3.' },
+  { id: 'secu', name: 'Sécurité réseau', tag: 'Avancé', blurb: 'Port-security, DHCP snooping, Wi-Fi, VPN, durcissement.' }
+];
+
+const QS = [];
+const qcm = (id, w, c, q, o, why, h, x) => QS.push(Object.assign({ id, w, t: 'qcm', c, q, o, why, h: h || [] }, x));
+const cmd = (id, w, c, q, lines, x) => QS.push(Object.assign({ id, w, t: 'cmd', c, q, lines, h: [] }, x));
+const txt = (id, w, c, q, accept, ans, why, h, x) => QS.push(Object.assign({ id, w, t: 'txt', c, q, accept, ans, why, h: h || [] }, x));
+const ord = (id, w, c, q, items, why, h) => QS.push({ id, w, t: 'ord', c, q, items, why, h: h || [] });
+const mat = (id, w, c, q, pairs, why) => QS.push({ id, w, t: 'mat', c, q, pairs, why, h: [] });
+const gen = (id, w, kind, label) => QS.push({ id, w, t: 'gen', kind, label });
+
+/* =================== VLAN & trunks =================== */
+qcm('v10', 'vlan',
+  'Un **VLAN** (Virtual LAN) découpe un switch physique en plusieurs réseaux logiques séparés. Les PC d’un VLAN ne voient pas les trames des autres VLAN, comme s’ils étaient branchés sur des switchs différents.',
+  'Quel est le principal intérêt de créer des VLAN dans une entreprise ?',
+  ['Séparer les services (compta, technique…) pour la sécurité et limiter la diffusion des broadcasts', 'Augmenter le débit des câbles', 'Remplacer le routeur', 'Donner automatiquement des adresses IP aux PC'],
+  'Chaque VLAN forme son propre domaine de broadcast. On isole ainsi les services les uns des autres, on réduit le trafic inutile et on applique des règles de sécurité par VLAN. Le débit des câbles, lui, ne change pas.');
+qcm('v11', 'vlan',
+  'Deux VLAN sont deux réseaux différents, même s’ils sont sur le même switch. Pour passer d’un réseau à un autre, il faut un équipement de **niveau 3** (routeur ou switch L3).',
+  'PC-A est dans le VLAN 10 et PC-B dans le VLAN 20, sur le même switch. Sans routeur, peuvent-ils se pinger ?',
+  ['Non, il faut un routage inter-VLAN', 'Oui, puisqu’ils sont sur le même switch', 'Oui, si leurs adresses IP sont dans le même réseau', 'Seulement si le port est en trunk'],
+  'Le switch ne transfère jamais une trame d’un VLAN vers un autre. Il faut un routeur (router-on-a-stick) ou un switch de niveau 3 avec des SVI pour faire passer le trafic.');
+qcm('v1', 'vlan',
+  'Un port de switch peut être en mode **access** (pour un PC, une imprimante) ou en mode **trunk** (pour relier deux switchs ou un switch et un routeur).',
+  'Un port configuré en mode **access** transporte combien de VLAN ?',
+  ['Un seul VLAN, sans étiquette', 'Tous les VLAN, étiquetés', 'Aucun tant qu’il n’est pas trunk', 'Deux : le VLAN de données et le VLAN natif'],
+  'Un port d’accès appartient à un seul VLAN et envoie des trames non étiquetées : un PC ne sait pas lire les étiquettes VLAN. Le trunk, lui, transporte plusieurs VLAN en ajoutant une étiquette 802.1Q.',
+  ['Pense à ce qu’on branche sur un port d’accès : un PC sait-il lire une étiquette VLAN ?']);
+cmd('v2', 'vlan',
+  'Pour mettre un port dans un VLAN : on entre dans l’interface, on la passe en mode accès, puis on lui affecte le VLAN. Sur Cisco, les ports FastEthernet s’écrivent `fa0/1`, `fa0/2`…',
+  'Le poste de la comptabilité doit être dans le VLAN 20. Mets le port **fa0/6** en mode accès dans le VLAN 20.', [
+  ['interface fa0/6', 'entrer dans l’interface fa0/6'],
+  ['switchport access vlan 20', 'affecter le VLAN 20 au port', [0]]
+], { opt: ['switchport mode access'], ctx: 'SW1(config)#', h: ['Commence par entrer dans l’interface avec `interface` (ou `int`).', 'La commande d’affectation commence par `switchport access`.'],
+  reveal: ['interface fa0/6', ' switchport mode access', ' switchport access vlan 20'],
+  why: '`switchport mode access` est conseillé : le port ne tentera jamais de négocier un trunk. `switchport access vlan 20` place le port dans le VLAN 20 (et crée le VLAN s’il n’existe pas). On vérifie avec `show vlan brief`.' });
+cmd('v12', 'vlan',
+  'Pour configurer plusieurs ports d’un coup, on utilise `interface range`. Exemple : `interface range fa0/1-5` sélectionne fa0/1, fa0/2, fa0/3, fa0/4 et fa0/5.',
+  'Mets les ports **fa0/1 à fa0/5** dans le VLAN 10 en une seule fois.', [
+  [['interface range fa0/1-5', 'interface range fa0/1-fa0/5'], 'sélectionner la plage de ports'],
+  ['switchport access vlan 10', 'affecter le VLAN 10', [0]]
+], { opt: ['switchport mode access'], ctx: 'SW1(config)#', h: ['Le mot-clé pour plusieurs ports est `range`.'],
+  reveal: ['interface range fa0/1-5', ' switchport mode access', ' switchport access vlan 10'],
+  why: 'Toutes les commandes tapées après `interface range` s’appliquent à chaque port de la plage. Gain de temps et moins d’erreurs.' });
+cmd('v6', 'vlan',
+  'Avant d’utiliser un VLAN, on le crée en mode configuration globale avec `vlan <numéro>`. Le switch passe alors en mode `config-vlan`, où l’on peut lui donner un nom.',
+  'Crée le VLAN 99 et nomme-le MANAGEMENT.', [
+  ['vlan 99', 'créer le VLAN 99'],
+  ['name *', 'donner un nom au VLAN', [0]]
+], { ctx: 'SW1(config)#', h: ['On crée un VLAN en mode configuration globale avec son numéro.', 'Dans le mode `config-vlan`, le nom se donne avec `name`.'],
+  reveal: ['vlan 99', ' name MANAGEMENT'],
+  why: '`vlan 99` crée le VLAN, `name MANAGEMENT` le nomme. Un nom clair aide beaucoup au dépannage. Vérifie avec `show vlan brief`.' });
+qcm('v8', 'vlan',
+  'Sur un lien trunk, les trames de plusieurs VLAN passent dans le même câble. Il faut donc un moyen de savoir à quel VLAN appartient chaque trame.',
+  'Que fait la norme 802.1Q sur un trunk ?',
+  ['Elle insère dans la trame une étiquette avec le numéro du VLAN', 'Elle chiffre les trames entre deux switchs', 'Elle attribue une adresse IP à chaque VLAN', 'Elle empêche les boucles entre switchs'],
+  'L’étiquette 802.1Q fait 4 octets et contient le VLAN ID sur 12 bits, d’où des VLAN numérotés de 1 à 4094. Le switch d’en face lit l’étiquette et remet la trame dans le bon VLAN.', ['Pense au mot « étiquette » (tag en anglais).']);
+cmd('v3', 'vlan',
+  'Par défaut, un trunk laisse passer **tous** les VLAN. Pour la sécurité, on limite la liste avec `switchport trunk allowed vlan`. Les ports Gigabit s’écrivent `gi0/1`.',
+  'Configure **gi0/1** en trunk qui ne laisse passer **que** les VLAN 10, 20 et 99.', [
+  ['interface gi0/1', 'entrer dans gi0/1'],
+  ['switchport mode trunk', 'passer le port en trunk', [0]],
+  ['switchport trunk allowed vlan 10,20,99', 'limiter la liste des VLAN autorisés', [0]]
+], { opt: ['switchport trunk encapsulation dot1q', 'no shutdown'], ctx: 'SW1(config)#',
+  h: ['Sur un trunk, on ne parle plus de `switchport access`.', 'La liste se règle avec `switchport trunk allowed vlan …` (VLAN séparés par des virgules).'],
+  why: 'Erreur fréquente : écrire `switchport access vlan 10,20,99` sur un trunk. Sur un trunk, c’est `switchport trunk allowed vlan`. Attention : sans le mot `add`, la commande **remplace** toute la liste.' });
+cmd('v5', 'vlan',
+  '`switchport trunk allowed vlan 99` **remplace** la liste existante. Pour **ajouter** un VLAN sans effacer les autres, il existe un mot-clé spécial. Pour en retirer un, on utilise `remove`.',
+  'Le trunk gi0/1 autorise déjà les VLAN 10 et 20. Ajoute le VLAN 99 **sans effacer** les autres.', [
+  ['interface gi0/1', 'entrer dans gi0/1'],
+  ['switchport trunk allowed vlan add 99', 'ajouter 99 à la liste existante', [0]]
+], { ctx: 'SW1(config)#', show: 'Port        Vlans allowed on trunk\nGig0/1      10,20',
+  h: ['Le mot-clé qui ajoute se place juste avant le numéro.', '`switchport trunk allowed vlan ___ 99`'],
+  why: '`add` ajoute à la liste, `remove` retire. Avec `allowed vlan 99` tout court, la liste serait devenue « 99 » seulement : les VLAN 10 et 20 auraient été coupés d’un coup.' });
+qcm('v4', 'vlan',
+  '`show interfaces trunk` affiche plusieurs blocs : les VLAN **autorisés** sur le trunk, puis ceux qui sont **autorisés et actifs** (c’est-à-dire autorisés ET créés sur le switch), puis ceux en état forwarding pour le spanning-tree.',
+  'Le VLAN 30 apparaît dans « Vlans allowed on trunk » mais pas dans « allowed and active ». Pourquoi ?',
+  ['Le VLAN 30 n’existe pas sur ce switch', 'Le câble du trunk est débranché', 'Le spanning-tree bloque le VLAN 30', 'Le trunk est en mode access'],
+  'Un VLAN peut être autorisé sur un trunk sans avoir été créé. Il n’apparaît alors pas dans le 2e bloc. On le vérifie avec `show vlan brief`, puis on le crée avec `vlan 30` si besoin (ou on corrige la liste s’il ne devait pas être là).',
+  ['Compare avec la sortie de `show vlan brief`.'],
+  { show: 'Port        Vlans allowed on trunk\nGig0/1      10,20,30\n\nPort        Vlans allowed and active in management domain\nGig0/1      10,20' });
+qcm('v7', 'vlan',
+  'Sur un trunk, un seul VLAN circule **sans étiquette** : le VLAN natif. Les deux extrémités du trunk doivent avoir le même VLAN natif.',
+  'Quel est le VLAN natif par défaut sur un trunk Cisco ?', ['VLAN 1', 'VLAN 99', 'VLAN 1002', 'Il n’y en a pas'],
+  'Par défaut, c’est le VLAN 1. On le change souvent vers un VLAN inutilisé pour éviter certaines attaques (VLAN hopping). Si les deux côtés n’ont pas le même, Cisco affiche une erreur « native VLAN mismatch ».',
+  ['Regarde la colonne « Native vlan » de `show interfaces trunk`.']);
+cmd('v13', 'vlan',
+  'Le VLAN natif se change sur l’interface trunk avec `switchport trunk native vlan <numéro>`. Il faut faire la même chose des deux côtés du lien.',
+  'Sur le trunk **gi0/1**, change le VLAN natif pour le VLAN 999.', [
+  ['interface gi0/1', 'entrer dans gi0/1'],
+  ['switchport trunk native vlan 999', 'changer le VLAN natif', [0]]
+], { ctx: 'SW1(config)#', h: ['La commande commence par `switchport trunk`.', 'Le mot-clé est `native`.'],
+  why: 'Utiliser un VLAN natif qui ne sert à rien d’autre limite le risque de VLAN hopping par double étiquetage.' });
+txt('v14', 'vlan',
+  'Le numéro de VLAN est codé sur 12 bits dans l’étiquette 802.1Q, ce qui donne 4096 valeurs. Les valeurs 0 et 4095 sont réservées.',
+  'Quel est le numéro de VLAN le plus élevé qu’on peut utiliser ?', ['4094'], '4094',
+  '12 bits = 4096 valeurs (0 à 4095). 0 et 4095 sont réservés, donc les VLAN utilisables vont de 1 à 4094. Les VLAN 1002 à 1005 existent par défaut sur Cisco pour d’anciennes technologies.', ['2^12 = 4096, moins les valeurs réservées aux deux extrémités.']);
+mat('v9', 'vlan',
+  'Quatre commandes `show` couvrent presque tout le dépannage de niveau 2 sur un switch Cisco.',
+  'Associe chaque commande à ce qu’elle montre.', [
+  ['show vlan brief', 'Les VLAN et les ports d’accès de chacun'],
+  ['show interfaces trunk', 'Les trunks et les VLAN qu’ils transportent'],
+  ['show interfaces status', 'État, VLAN, duplex et vitesse de chaque port'],
+  ['show ip interface brief', 'Adresse IP et état up/down de chaque interface']
+], 'Un port trunk n’apparaît pas dans `show vlan brief` : c’est normal, il faut regarder `show interfaces trunk`.');
+
+/* =================== Routage =================== */
+qcm('r1', 'routage',
+  'Le **router-on-a-stick** permet à un routeur de router entre plusieurs VLAN avec une seule interface physique. Le lien switch-routeur est un trunk, et le routeur crée une **sous-interface** par VLAN (`gi0/1.10`, `gi0/1.20`…).',
+  'Pourquoi utilise-t-on des sous-interfaces sur le routeur ?',
+  ['Un seul lien trunk transporte plusieurs VLAN, et chaque sous-interface sert de passerelle à un VLAN', 'Pour avoir plus de bande passante', 'Parce qu’un routeur ne peut pas avoir d’adresse IP sur une interface physique', 'Pour activer le DHCP'],
+  'Chaque sous-interface reçoit `encapsulation dot1Q <VLAN>` (pour lire les étiquettes de ce VLAN) et l’adresse IP de passerelle de ce VLAN. Les PC du VLAN 10 utilisent par exemple 192.168.10.1 comme passerelle.');
+cmd('r2', 'routage',
+  'Sur une sous-interface, l’ordre compte : d’abord `encapsulation dot1Q <VLAN>` pour l’associer au VLAN, ensuite l’adresse IP. Sans encapsulation, Cisco refuse l’adresse.',
+  'Crée la sous-interface du VLAN 20 sur gi0/1 avec la passerelle **192.168.20.1/24**.', [
+  ['interface gi0/1.20', 'créer/entrer dans la sous-interface .20'],
+  ['encapsulation dot1q 20', 'associer la sous-interface au VLAN 20', [0]],
+  ['ip address 192.168.20.1 255.255.255.0', 'donner l’adresse de passerelle', [1]]
+], { ctx: 'R1(config)#', h: ['La sous-interface s’écrit interface.numéro, par exemple gi0/1.20.', 'L’encapsulation doit être faite avant l’adresse IP.', 'Un /24 s’écrit 255.255.255.0.'],
+  why: 'Pense aussi au `no shutdown` sur l’interface physique gi0/1 : si elle est éteinte, toutes ses sous-interfaces le sont aussi.' });
+qcm('r8', 'routage',
+  'Entre deux routeurs, on utilise souvent un petit réseau **/30** : il contient 4 adresses, dont 2 utilisables, une pour chaque routeur.',
+  'Dans le réseau 10.0.0.0/30, quelles adresses peut-on donner aux deux routeurs ?',
+  ['10.0.0.1 et 10.0.0.2', '10.0.0.0 et 10.0.0.1', '10.0.0.2 et 10.0.0.3', '10.0.0.1 et 10.0.0.4'],
+  'Un /30 contient 4 adresses : .0 (adresse réseau), .1 et .2 (utilisables), .3 (diffusion). 10.0.0.4 appartient déjà au réseau suivant.', ['Un /30 = 4 adresses. Lesquelles sont réservées ?']);
+cmd('r3', 'routage',
+  'Une **route statique** indique au routeur comment joindre un réseau qu’il ne connaît pas. Syntaxe : `ip route <réseau> <masque> <prochain saut>`. Le prochain saut est l’adresse du routeur voisin.',
+  'Ajoute une route statique vers **172.16.50.0/24** en passant par le routeur voisin **10.0.0.2**.', [
+  ['ip route 172.16.50.0 255.255.255.0 10.0.0.2', 'la route : réseau, masque, prochain saut']
+], { ctx: 'R1(config)#', h: ['Ordre des arguments : réseau de destination, masque, puis adresse du prochain saut.', 'Le masque d’un /24 est 255.255.255.0.'],
+  why: 'Erreur classique : inverser l’ordre ou mettre l’adresse d’un PC à la place du réseau. Le prochain saut doit se trouver dans un réseau directement connecté au routeur.' });
+qcm('r4', 'routage',
+  'Un routeur n’installe une route statique dans sa table que si le **prochain saut est joignable**, c’est-à-dire dans un de ses réseaux directement connectés (lignes « C » de la table).',
+  'Une route statique a bien été tapée mais n’apparaît pas dans `show ip route`. Cause la plus probable ?',
+  ['Le prochain saut n’est dans aucun réseau directement connecté', 'Le routeur doit redémarrer', 'Il faut d’abord taper `ip routing`', 'Le masque doit être en /32'],
+  'La route reste dans la configuration (`show run`) mais pas dans la table de routage. Correction : `no ip route …` pour l’enlever, puis la retaper avec le bon prochain saut.',
+  ['Compare l’adresse du prochain saut avec les réseaux « C » de la table.']);
+cmd('r5', 'routage',
+  'Sur Cisco, on annule presque n’importe quelle commande en retapant la même commande précédée de `no`.',
+  'Supprime la route fausse `ip route 192.168.70.0 255.255.255.0 10.0.0.9`.', [
+  ['no ip route 192.168.70.0 255.255.255.0 10.0.0.9', 'la même ligne précédée de no']
+], { ctx: 'R2(config)#', h: ['Un seul petit mot à ajouter devant.'], why: '`no` + la commande exacte supprime la ligne. Même principe pour `no shutdown`, `no ip address`, etc.' });
+cmd('r6', 'routage',
+  'La **route par défaut** est utilisée quand aucune route plus précise ne correspond. On l’écrit avec le réseau 0.0.0.0 et le masque 0.0.0.0, qui veulent dire « n’importe quelle destination ».',
+  'Configure une route par défaut vers le fournisseur d’accès **203.0.113.1**.', [
+  ['ip route 0.0.0.0 0.0.0.0 203.0.113.1', 'route vers « tous les réseaux »']
+], { ctx: 'R2(config)#', h: ['« N’importe quel réseau » s’écrit avec une adresse et un masque remplis de zéros.'],
+  why: 'Elle apparaît en `S*` dans la table de routage. C’est typiquement la route vers Internet sur le routeur de bordure.' });
+qcm('r15', 'routage',
+  'Quand plusieurs routes correspondent à une destination, le routeur choisit la plus **précise** : celle qui a le masque le plus long (longest match).',
+  'Le routeur a une route vers 10.0.0.0/8 et une autre vers 10.1.1.0/24. Il reçoit un paquet pour 10.1.1.5. Quelle route utilise-t-il ?',
+  ['10.1.1.0/24', '10.0.0.0/8', 'La première tapée dans la configuration', 'La route par défaut'],
+  'Les deux routes correspondent, mais /24 est plus précis que /8. La route par défaut (/0) n’est utilisée qu’en dernier recours.');
+qcm('r7', 'routage',
+  'Un ping a besoin d’un chemin **aller** et d’un chemin **retour**. Chaque routeur doit donc connaître le réseau de destination ET le réseau d’origine.',
+  'Un PC ping un serveur d’un autre site : la requête arrive, mais aucune réponse ne revient. Que vérifier ?',
+  ['La route retour sur le routeur du site distant', 'Le câble du PC', 'Le nom d’hôte du serveur', 'Le VLAN natif'],
+  'Le routeur distant reçoit la requête, le serveur répond, mais le routeur ne sait pas où renvoyer la réponse s’il n’a pas de route vers le réseau du PC. On parle de « route retour ».');
+ord('r9', 'routage',
+  'Le routage inter-VLAN se met en place couche par couche : d’abord le lien, puis les interfaces, puis l’adressage, et enfin le test.',
+  'Remets dans l’ordre la mise en place du routage inter-VLAN (router-on-a-stick).', [
+  'Passer le port du switch vers le routeur en trunk',
+  'Activer l’interface physique du routeur (no shutdown)',
+  'Créer la sous-interface et son encapsulation dot1Q',
+  'Donner l’adresse IP de passerelle à la sous-interface',
+  'Tester avec un ping depuis un PC vers sa passerelle'
+], 'On termine toujours par un test : un ping du PC vers sa passerelle, puis vers un PC d’un autre VLAN.');
+cmd('r12', 'routage',
+  'La table de routage liste tous les réseaux que le routeur sait joindre et comment. C’est la première chose à regarder quand un réseau distant ne répond pas.',
+  'Affiche la table de routage du routeur.', [
+  ['show ip route', 'la commande show']
+], { ctx: 'R1#', h: ['Commande `show` + `ip` + un mot qui veut dire « route ».'], why: 'Chaque ligne commence par un code : C (connecté), L (local), S (statique), O (OSPF), R (RIP), S* (route par défaut).' });
+mat('g8', 'routage',
+  'Dans `show ip route`, chaque ligne commence par une lettre qui dit d’où vient la route.',
+  'Associe chaque code de `show ip route` à sa signification.', [
+  ['C', 'Réseau directement connecté'], ['L', 'Adresse locale de l’interface (/32)'], ['S', 'Route statique'], ['S*', 'Route statique par défaut'], ['O', 'Route apprise par OSPF']
+], 'Si une route statique que tu as tapée n’apparaît pas avec un « S », vérifie que son prochain saut est joignable.');
+qcm('r10', 'routage',
+  'Les protocoles de **routage dynamique** permettent aux routeurs d’échanger leurs routes automatiquement, au lieu de tout taper à la main. Les plus connus : RIP, OSPF, EIGRP, BGP.',
+  'Quel protocole de routage est à **état de liens**, standard ouvert, et organise le réseau en aires ?',
+  ['OSPF', 'RIP', 'EIGRP', 'BGP'], 'OSPF calcule le plus court chemin (algorithme de Dijkstra) avec une métrique de coût basée sur la bande passante. Il découpe le réseau en aires, l’aire 0 étant le cœur (backbone).',
+  ['RIP compte les sauts : ce n’est pas lui.']);
+qcm('r11', 'routage',
+  'La **métrique** est la valeur qu’un protocole de routage utilise pour choisir le meilleur chemin. Chaque protocole a la sienne.',
+  'Quelle est la métrique utilisée par RIP ?',
+  ['Le nombre de sauts (maximum 15)', 'La bande passante', 'Le délai', 'Le coût OSPF'], 'RIP choisit le chemin qui traverse le moins de routeurs, même s’il est plus lent. À 16 sauts, le réseau est considéré comme injoignable.');
+cmd('r14', 'routage',
+  'Pour activer OSPF : `router ospf <numéro de processus>`, puis une commande `network` par réseau à annoncer, avec un **masque générique** (wildcard, l’inverse du masque) et le numéro d’aire.',
+  'Active OSPF (processus 1) et annonce le réseau **192.168.10.0/24** dans l’aire 0.', [
+  ['router ospf 1', 'démarrer le processus OSPF'],
+  ['network 192.168.10.0 0.0.0.255 area 0', 'annoncer le réseau', [0]]
+], { ctx: 'R1(config)#', h: ['Le wildcard d’un /24 est 0.0.0.255.', 'La ligne se termine par `area 0`.'],
+  why: 'On vérifie les voisins avec `show ip ospf neighbor` et les routes apprises (code O) avec `show ip route`.' });
+mat('r17', 'routage',
+  'La **distance administrative** (AD) indique la confiance du routeur envers une source de routes. Plus elle est basse, plus la source est prioritaire.',
+  'Associe chaque source de route à sa distance administrative par défaut.', [
+  ['Réseau directement connecté', '0'], ['Route statique', '1'], ['OSPF', '110'], ['RIP', '120']
+], 'Si OSPF et une route statique proposent le même réseau, c’est la statique (AD 1) qui gagne.');
+
+/* =================== DHCP & DNS =================== */
+qcm('d15', 'services',
+  'Le **DHCP** distribue automatiquement aux PC leur adresse IP, leur masque, leur passerelle et leur DNS. L’adresse est prêtée pour une durée limitée.',
+  'Comment appelle-t-on la durée pendant laquelle un PC garde l’adresse donnée par le DHCP ?',
+  ['Le bail', 'Le pool', 'Le relais', 'L’étendue'],
+  'Le PC renouvelle son bail avant la fin. Le **pool** (ou étendue sur Windows Server) est la plage d’adresses que le serveur peut distribuer.');
+ord('d4', 'services',
+  'Un échange DHCP se fait en 4 messages, qu’on retient avec le mot **DORA**.',
+  'Remets dans l’ordre les 4 messages d’un échange DHCP.', ['Discover', 'Offer', 'Request', 'Acknowledge'],
+  'Le client cherche un serveur en broadcast (Discover), le serveur propose une adresse (Offer), le client la demande (Request), le serveur confirme (Acknowledge).');
+qcm('d1', 'services',
+  'Quand un PC Windows ne reçoit aucune réponse DHCP, il se donne tout seul une adresse dans la plage 169.254.0.0/16. On appelle ça **APIPA**.',
+  'Un PC affiche l’adresse 169.254.12.7. Qu’est-ce que ça veut dire ?',
+  ['Il n’a reçu aucune réponse DHCP', 'Il a reçu une adresse d’un serveur DHCP mal configuré', 'C’est une adresse publique', 'Il est dans le VLAN de management'],
+  'Causes possibles : serveur DHCP éteint, pas de pool pour ce réseau, relais DHCP manquant sur le routeur, port du switch dans le mauvais VLAN, câble débranché.');
+qcm('d11', 'services',
+  'Un PC sans adresse envoie sa demande DHCP en **broadcast**. Or un routeur ne transmet jamais les broadcasts d’un réseau à un autre.',
+  'Le serveur DHCP est dans un autre réseau que les PC. Pourquoi faut-il un **relais DHCP** sur le routeur ?',
+  ['Parce que le routeur bloque les broadcasts, donc la demande n’atteindrait jamais le serveur', 'Pour chiffrer les échanges DHCP', 'Pour donner des adresses plus vite', 'Parce que le serveur ne sait pas répondre en unicast'],
+  'Le relais (`ip helper-address`) capte le broadcast DHCP et le renvoie en unicast vers le serveur. Il faut un relais pour chaque réseau de PC.');
+cmd('d2', 'services',
+  'Sur Cisco, le relais DHCP se configure avec `ip helper-address <IP du serveur>` sur l’interface qui **reçoit les demandes des PC**.',
+  'Le serveur DHCP est en 192.168.100.30. Configure le relais sur la sous-interface **gi0/1.10**.', [
+  ['interface gi0/1.10', 'entrer dans la sous-interface du VLAN 10'],
+  ['ip helper-address 192.168.100.30', 'relayer les requêtes vers le serveur', [0]]
+], { ctx: 'R1(config)#', h: ['La commande commence par `ip helper`.'],
+  why: 'Il faut répéter la commande sur chaque sous-interface de VLAN qui a des clients DHCP (gi0/1.20, gi0/1.30…).' });
+qcm('d3', 'services',
+  'Le relais doit écouter là où arrivent les broadcasts DHCP.',
+  'Sur quelle interface faut-il placer `ip helper-address` ?',
+  ['Sur l’interface (ou sous-interface) qui reçoit les requêtes des clients', 'Sur l’interface du côté du serveur DHCP', 'Sur le switch d’accès', 'Sur toutes les interfaces du réseau'],
+  'Côté PC, donc une sous-interface par VLAN. L’interface côté serveur n’a pas besoin de relais.');
+cmd('d5', 'services',
+  'Un routeur Cisco peut lui-même être serveur DHCP. On crée un **pool** avec `ip dhcp pool <nom>`, puis on indique le réseau, la passerelle (`default-router`) et le DNS.',
+  'Crée le pool **LAN10** : réseau 192.168.10.0/24, passerelle 192.168.10.1, DNS 192.168.100.20.', [
+  ['ip dhcp pool *', 'créer le pool'],
+  ['network 192.168.10.0 255.255.255.0', 'le réseau distribué', [0]],
+  ['default-router 192.168.10.1', 'la passerelle', [0]],
+  ['dns-server 192.168.100.20', 'le serveur DNS', [0]]
+], { ctx: 'R1(config)#', h: ['Tout commence par `ip dhcp pool` suivi du nom.', 'La passerelle s’appelle `default-router` dans un pool.'],
+  reveal: ['ip dhcp pool LAN10', ' network 192.168.10.0 255.255.255.0', ' default-router 192.168.10.1', ' dns-server 192.168.100.20'],
+  why: 'Pense à exclure les adresses fixes avec `ip dhcp excluded-address` avant de mettre le pool en service.' });
+cmd('d6', 'services',
+  'On réserve les adresses fixes (passerelle, serveurs, imprimantes) pour que le DHCP ne les distribue pas à un PC, ce qui créerait un conflit d’adresses.',
+  'Empêche le DHCP du routeur de distribuer les adresses 192.168.10.1 à 192.168.10.10.', [
+  ['ip dhcp excluded-address 192.168.10.1 192.168.10.10', 'exclure la plage']
+], { ctx: 'R1(config)#', h: ['La commande est globale (pas dans le pool) et commence par `ip dhcp excluded`.'], why: 'On donne la première et la dernière adresse de la plage à exclure.' });
+cmd('d14', 'services',
+  'Pour savoir quels PC ont reçu une adresse du DHCP d’un routeur Cisco, on affiche la table des **baux** (bindings).',
+  'Affiche les adresses distribuées par le DHCP du routeur.', [
+  ['show ip dhcp binding', 'la commande show']
+], { ctx: 'R1#', h: ['`show ip dhcp …` + le mot anglais pour « liaison ».'], why: 'On voit l’adresse IP, l’adresse MAC du client et la fin du bail.' });
+txt('d8', 'services',
+  'Sur Windows, la commande `ipconfig` gère la configuration IP. Elle a plusieurs options : `/all`, `/release`, `/renew`, `/flushdns`.',
+  'Quelle commande redemande une adresse au serveur DHCP ?',
+  ['ipconfig /renew', 'ipconfig/renew'], 'ipconfig /renew',
+  '`ipconfig /release` libère le bail, `ipconfig /renew` en redemande un. Utile après avoir corrigé un problème de DHCP.', ['C’est une option de `ipconfig` qui veut dire « renouveler ».']);
+txt('d12', 'services',
+  '`ipconfig` tout seul montre l’IP, le masque et la passerelle. Une option affiche en plus l’adresse MAC, les serveurs DNS, le serveur DHCP et la durée du bail.',
+  'Quelle commande Windows affiche la configuration IP complète, DNS compris ?',
+  ['ipconfig /all', 'ipconfig/all'], 'ipconfig /all', 'C’est le premier réflexe sur un poste qui n’a pas Internet : on voit tout d’un coup.', ['L’option veut dire « tout » en anglais.']);
+qcm('dns1', 'services',
+  'Le **DNS** traduit les noms (www.exemple.fr) en adresses IP. Sans DNS, il faudrait retenir l’adresse IP de chaque site.',
+  'Un PC arrive à pinger 8.8.8.8 mais pas www.google.com. Quel service pose problème ?',
+  ['Le DNS', 'Le DHCP', 'La passerelle', 'Le câble'],
+  'Le ping par adresse IP marche, donc le réseau et la passerelle fonctionnent. C’est la traduction du nom qui échoue : mauvais serveur DNS configuré, ou serveur DNS injoignable.');
+txt('d7', 'services',
+  'Un serveur DNS contient des **enregistrements** de différents types : A, AAAA, CNAME, MX, PTR…',
+  'Quel type d’enregistrement DNS associe un nom à une adresse IPv4 ?',
+  ['a', 'enregistrement a', 'a record', 'record a', 'type a'], 'A',
+  'A donne une IPv4, AAAA une IPv6, CNAME un alias vers un autre nom, MX le serveur de messagerie du domaine, PTR la résolution inverse (IP vers nom).', ['C’est une seule lettre.']);
+mat('d13', 'services',
+  'Chaque type d’enregistrement DNS a un rôle précis.',
+  'Associe chaque type d’enregistrement à son rôle.', [
+  ['A', 'Nom vers adresse IPv4'], ['AAAA', 'Nom vers adresse IPv6'], ['CNAME', 'Alias vers un autre nom'], ['MX', 'Serveur de messagerie du domaine'], ['PTR', 'Adresse IP vers nom (zone inverse)']
+], 'Exemple : www.exemple.fr peut être un CNAME qui pointe vers exemple.fr, lui-même défini par un enregistrement A.');
+txt('d9', 'services',
+  'Pour tester le DNS sans passer par un ping, on interroge directement le serveur DNS avec un outil dédié, disponible sur Windows et Linux.',
+  'Quelle commande teste la résolution d’un nom DNS ?',
+  ['nslookup', ['nslookup']], 'nslookup', '`nslookup www.exemple.fr` affiche le serveur DNS interrogé et l’adresse obtenue. Sur Linux, on utilise aussi `dig`.', ['Elle commence par « ns » (name server).']);
+mat('d10', 'services',
+  'Chaque service réseau écoute sur un numéro de port connu.',
+  'Associe chaque service à son port.', [
+  ['DHCP (serveur)', 'UDP 67'], ['DHCP (client)', 'UDP 68'], ['DNS', '53'], ['HTTP', 'TCP 80']
+], 'DHCP utilise UDP 67 et 68. DNS utilise surtout UDP 53, et TCP 53 pour les gros transferts entre serveurs.');
+
+/* =================== Administration & SSH =================== */
+cmd('s10', 'ssh',
+  'Le **nom d’hôte** (hostname) identifie l’équipement. Il apparaît dans l’invite de commande et il est obligatoire pour générer les clés SSH.',
+  'Renomme le switch en **SW1**.', [
+  ['hostname SW1', 'la commande hostname']
+], { ctx: 'Switch(config)#', h: ['Le mot anglais pour « nom d’hôte ».'], why: 'L’invite devient immédiatement `SW1(config)#`.' });
+qcm('s13', 'ssh',
+  'Un équipement Cisco a deux configurations : la **running-config** (celle qui tourne) et la **startup-config** (celle chargée au démarrage).',
+  'Tu as tout configuré puis le switch redémarre : tout est perdu. Pourquoi ?',
+  ['La configuration n’a pas été sauvegardée de la running-config vers la startup-config', 'Le switch est en panne', 'Le VLAN 1 a été supprimé', 'Il faut redémarrer deux fois'],
+  'La running-config est en RAM, elle disparaît à l’extinction. La startup-config est en NVRAM, elle est conservée. Il faut copier l’une dans l’autre.');
+cmd('s12', 'ssh',
+  'Pour sauvegarder, on copie la configuration en cours dans la configuration de démarrage. Il existe une commande longue et un raccourci.',
+  'Sauvegarde la configuration du switch.', [
+  [['copy running-config startup-config', 'write memory', 'write'], 'sauvegarder la configuration']
+], { ctx: 'SW1#', h: ['La version longue commence par `copy`.', 'Le raccourci est `wr`.'], why: '`copy run start` ou `wr`. En mode configuration, on peut ajouter `do` devant : `do wr`.' });
+qcm('s9', 'ssh',
+  'Le mot de passe du mode privilégié (`enable`) peut se configurer de deux façons : `enable password` ou `enable secret`.',
+  'Pourquoi préférer `enable secret` à `enable password` ?',
+  ['Il est stocké haché dans la configuration, donc illisible', 'Il est plus court à taper', 'Il marche aussi pour SSH sans compte', 'Il désactive Telnet'],
+  'Avec `enable password`, le mot de passe apparaît en clair dans `show run`. Avec `enable secret`, on voit un hash (`$1$…`). Si les deux existent, c’est `enable secret` qui est utilisé.');
+cmd('s14', 'ssh',
+  'Le port console sert à configurer l’équipement avec un câble branché directement dessus. On le protège dans le mode `line console 0`.',
+  'Protège l’accès console par le mot de passe de ton choix.', [
+  ['line console 0', 'entrer dans la ligne console'],
+  ['password *', 'définir le mot de passe', [0]],
+  ['login', 'demander le mot de passe à la connexion', [0]]
+], { ctx: 'SW1(config)#', h: ['Il y a une seule ligne console : la numéro 0.', 'Sans `login`, le mot de passe est défini mais jamais demandé.'],
+  reveal: ['line console 0', ' password MonMotDePasse', ' login'],
+  why: '`password` définit le mot de passe, `login` active la demande. Les deux sont nécessaires.' });
+cmd('s4', 'ssh',
+  'Un switch de niveau 2 n’a pas d’adresse IP sur ses ports. Pour l’administrer à distance, on crée une **SVI** (interface VLAN virtuelle) dans le VLAN de management, et on lui donne une passerelle.',
+  'Donne au switch l’adresse de management **192.168.50.10/24** sur le VLAN 99, avec la passerelle **192.168.50.1**.', [
+  ['interface vlan 99', 'entrer dans la SVI du VLAN 99'],
+  ['ip address 192.168.50.10 255.255.255.0', 'adresse de la SVI', [0]],
+  ['ip default-gateway 192.168.50.1', 'la passerelle du switch']
+], { opt: ['no shutdown'], ctx: 'SW1(config)#', h: ['Une SVI s’ouvre avec `interface vlan` + numéro.', 'La passerelle d’un switch de niveau 2 se règle en mode global, avec `ip default-gateway`.'],
+  why: 'Sans passerelle, le switch ne peut répondre qu’aux machines de son propre réseau. Un administrateur dans un autre réseau ne pourrait pas s’y connecter.' });
+qcm('s5', 'ssh',
+  'Une SVI a deux états : **Status** (interface allumée ou non) et **Protocol**. Le protocole passe à up seulement si au moins un port actif transporte ce VLAN : un port d’accès connecté, ou un trunk qui l’autorise.',
+  'La SVI Vlan99 est `up / down`. Quelle est la cause la plus probable ?',
+  ['Aucun port actif ne transporte le VLAN 99', 'Il manque `no shutdown`', 'L’adresse IP est fausse', 'Le mot de passe enable est absent'],
+  'Il faut vérifier `show interfaces trunk` (le VLAN 99 est-il autorisé ?) et `show vlan brief` (un port d’accès actif dans le VLAN 99 ?). Si c’était `administratively down`, là il manquerait `no shutdown`.',
+  ['Le problème est dans la colonne « Protocol », pas « Status ».'],
+  { show: 'Interface              IP-Address      OK? Method Status                Protocol\nVlan99                 192.168.50.10   YES manual up                    down' });
+qcm('s7', 'ssh',
+  'Pour administrer un équipement à distance, on peut utiliser **Telnet** (TCP 23) ou **SSH** (TCP 22).',
+  'Pourquoi utiliser SSH plutôt que Telnet ?', ['SSH chiffre toute la session, mots de passe compris', 'SSH est plus rapide', 'Telnet ne marche pas sur Cisco', 'SSH n’a pas besoin de mot de passe'],
+  'Telnet envoie tout en clair : une capture Wireshark montre le mot de passe lettre par lettre. SSH chiffre la session, c’est pourquoi on l’utilise toujours en entreprise.');
+ord('s1', 'ssh',
+  'Pour activer SSH sur Cisco, il faut un hostname et un nom de domaine **avant** de générer la clé RSA, car la clé porte leur nom (par exemple `SW1.exemple.local`).',
+  'Remets ces étapes dans un ordre qui fonctionne.', [
+  'ip domain-name exemple.local',
+  'crypto key generate rsa general-keys modulus 2048',
+  'line vty 0 4',
+  'transport input ssh',
+  'login local'
+], '`transport input ssh` et `login local` se tapent à l’intérieur du mode `line vty`, donc après `line vty 0 4`.',
+  ['Que faut-il avoir défini avant de générer la clé ?']);
+cmd('s2', 'ssh',
+  'Configuration SSH complète : un domaine, un compte local, un mot de passe enable, une clé RSA (2048 bits recommandés), la version 2, et des lignes VTY (connexions distantes) qui n’acceptent que SSH avec les comptes locaux.',
+  'Le hostname est déjà fait. Configure SSH v2 complet : domaine exemple.local, utilisateur admin, enable secret, clé 2048 bits, lignes VTY en SSH avec comptes locaux.', [
+  ['ip domain-name exemple.local', 'le nom de domaine'],
+  [['username admin password *', 'username admin secret *', 'username admin privilege 15 secret *', 'username admin privilege 15 password *'], 'le compte local admin'],
+  ['enable secret *', 'le mot de passe du mode privilégié'],
+  ['crypto key generate rsa general-keys modulus 2048', 'la clé RSA 2048', [0]],
+  ['ip ssh version 2', 'forcer la version 2'],
+  [['line vty 0 4', 'line vty 0 15'], 'entrer dans les lignes VTY'],
+  ['transport input ssh', 'n’accepter que SSH', [5]],
+  ['login local', 'utiliser les comptes locaux', [5]]
+], { opt: ['line vty 5 15', 'hostname *', 'crypto key generate rsa', 'crypto key generate rsa modulus 2048'], ctx: 'SW1(config)#',
+  h: ['Il y a 8 lignes. Le domaine doit venir avant la clé.', 'Dans `line vty`, il faut deux commandes : une pour le protocole autorisé, une pour l’authentification.'],
+  reveal: ['ip domain-name exemple.local', 'username admin secret MotDePasse1', 'enable secret MotDePasse2', 'crypto key generate rsa general-keys modulus 2048', 'ip ssh version 2', 'line vty 0 15', ' transport input ssh', ' login local'],
+  why: 'Pièges fréquents : écrire `il domain-name` au lieu de `ip`, oublier `rsa` dans la commande crypto, ou mettre `login` sans `local` (le switch cherche alors un mot de passe de ligne qui n’existe pas).' });
+qcm('s3', 'ssh',
+  'Sur les lignes VTY, `login` seul demande le mot de passe défini **sur la ligne** (`password …`). `login local` utilise les comptes créés avec `username`.',
+  'Tu tentes une connexion et l’équipement répond `% No password set`. Pourquoi ?',
+  ['Les lignes VTY demandent un login sans mot de passe ni compte local configuré', 'La clé RSA est trop petite', 'Le câble console est débranché', 'Le VLAN 99 n’existe pas'],
+  'Correction : créer un compte avec `username admin secret …` et mettre `login local` sur les lignes VTY.');
+cmd('s15', 'ssh',
+  'Une session d’administration oubliée ouverte est un risque. `exec-timeout <minutes> <secondes>` déconnecte automatiquement après une période d’inactivité.',
+  'Sur les lignes VTY 0 à 15, déconnecte les sessions après **5 minutes** d’inactivité.', [
+  ['line vty 0 15', 'entrer dans les lignes VTY'],
+  ['exec-timeout 5 0', 'délai d’inactivité', [0]]
+], { ctx: 'SW1(config)#', h: ['La commande prend deux nombres : minutes puis secondes.'], why: '`exec-timeout 0 0` désactive la déconnexion : à éviter en production.' });
+cmd('s6', 'ssh',
+  'Depuis un PC, le client SSH s’utilise avec l’option `-l` pour donner le nom d’utilisateur, suivi de l’adresse de l’équipement.',
+  'Depuis l’invite de commandes d’un PC, connecte-toi en SSH à 192.168.50.10 avec l’utilisateur admin.', [
+  [['ssh -l admin 192.168.50.10', 'ssh admin@192.168.50.10'], 'la commande ssh avec l’utilisateur']
+], { ctx: 'C:\\>', h: ['L’option pour donner l’utilisateur est `-l` (comme login).'], why: 'Après la connexion, tape `enable` puis le secret pour passer en mode privilégié. Sur Windows 10/11 et Linux, `ssh admin@192.168.50.10` marche aussi.' });
+txt('s8', 'ssh',
+  'Les protocoles d’administration à distance ont chacun leur port : Telnet 23, SSH 22, RDP 3389.',
+  'Sur quel port TCP écoute SSH ?', ['22', 'tcp 22', 'port 22'], '22', 'SSH = TCP 22, Telnet = TCP 23. Les deux se suivent.', ['Il est juste avant Telnet (23).']);
+
+/* =================== Diagnostic =================== */
+ord('g10', 'diag',
+  'Dépanner, c’est suivre une méthode, pas taper des commandes au hasard. On part du symptôme, on isole, on corrige, puis on vérifie et on note ce qu’on a fait.',
+  'Remets dans l’ordre une démarche de dépannage propre.', [
+  'Identifier le symptôme (qui ne marche pas, depuis où)',
+  'Isoler : ping de la passerelle, puis plus loin',
+  'Formuler une hypothèse avec les commandes show',
+  'Corriger la configuration',
+  'Vérifier par un test et documenter'
+], 'C’est aussi la structure d’un bon compte rendu : symptôme, test, cause, correction, vérification.');
+qcm('g9', 'diag',
+  'On dépanne en partant de la **couche 1** (le physique : câble, port, équipement allumé) vers les couches supérieures.',
+  '`show interfaces status` indique `notconnect` sur fa0/3. Que vérifier en premier ?',
+  ['Le câble et l’équipement branché (couche 1)', 'Le serveur DNS', 'La route par défaut', 'Le mot de passe enable'],
+  '`notconnect` = aucun lien détecté : câble absent ou défectueux, mauvais port, PC éteint. Inutile de chercher plus haut tant que le lien n’est pas up.');
+cmd('g6', 'diag',
+  'Pour avoir une vue d’ensemble des interfaces d’un coup (adresse IP, état), Cisco propose une commande en version résumée.',
+  'Affiche un tableau compact des interfaces avec leur IP et leur état.', [
+  ['show ip interface brief', 'la commande']
+], { ctx: 'R1#', h: ['Le dernier mot veut dire « résumé ».'], why: 'Le réflexe n°1 : on repère tout de suite une interface down ou sans adresse. Raccourci : `sh ip int br`.' });
+cmd('g7', 'diag',
+  '`administratively down` veut dire que l’interface a été éteinte volontairement avec la commande `shutdown`. `down` tout seul indique plutôt un problème physique.',
+  'L’interface gi0/0 est `administratively down`. Réactive-la.', [
+  ['interface gi0/0', 'entrer dans l’interface'],
+  ['no shutdown', 'réactiver', [0]]
+], { ctx: 'R1(config)#', show: 'GigabitEthernet0/0     200.165.54.1    YES manual administratively down down', h: ['On annule une commande Cisco avec `no` devant.'],
+  why: 'Sur un routeur, les interfaces sont éteintes par défaut. Sur un switch, elles sont allumées par défaut.' });
+qcm('g1', 'diag',
+  'Avant d’envoyer un paquet sur le réseau local, un équipement doit connaître l’adresse **MAC** de la destination (ou de la passerelle). Il la demande avec le protocole **ARP**.',
+  'Ton premier ping donne 1 perte puis 3 réponses. Pourquoi le premier paquet est perdu ?',
+  ['Le temps de la résolution ARP', 'Le câble est défectueux', 'Le DNS est lent', 'Le pare-feu bloque le premier paquet'],
+  'Pendant que l’ARP trouve l’adresse MAC, le premier paquet expire souvent. Au deuxième ping, la MAC est connue et tout passe. C’est normal.',
+  [], { show: 'Request timed out.\nReply from 192.168.10.11: bytes=32 time<1ms TTL=126\nReply from 192.168.10.11: bytes=32 time<1ms TTL=126\nReply from 192.168.10.11: bytes=32 time<1ms TTL=126' });
+txt('g2', 'diag',
+  'Le **TTL** (Time To Live) est un compteur dans chaque paquet IP. Chaque routeur traversé lui retire 1. Un PC Windows part de 128, un équipement Cisco ou Linux de 64 ou 255.',
+  'Un PC Windows te répond avec `TTL=126`. Combien de routeurs ont été traversés ?', ['2', 'deux', '2 routeurs'], '2',
+  '128 − 126 = 2 routeurs. Le TTL sert surtout à éviter qu’un paquet tourne en boucle à l’infini : à 0, il est détruit.', ['Chaque routeur enlève 1.']);
+qcm('g3', 'diag',
+  'Les messages de ping n’ont pas tous le même sens. « Request timed out » = aucune réponse. « Destination host unreachable » = un équipement répond qu’il ne sait pas joindre la cible.',
+  'Que signifie `Reply from 192.168.10.1: Destination host unreachable` ?',
+  ['Le routeur 192.168.10.1 ne sait pas joindre la destination', 'La destination a répondu', 'Le DNS ne fonctionne pas', 'Le PC n’a pas d’adresse IP'],
+  'Le message vient de la passerelle : il lui manque une route, ou l’hôte final ne répond pas à l’ARP. On va donc regarder la table de routage de ce routeur.');
+qcm('g13', 'diag',
+  'Pour isoler une panne, on teste du plus proche au plus loin : sa propre adresse, la passerelle, un PC du même réseau, puis un réseau distant.',
+  'Un PC ping un voisin de son réseau sans problème, mais pas sa passerelle 192.168.10.1. Où chercher ?',
+  ['Du côté de la passerelle : adresse mal configurée sur le PC ou interface du routeur down', 'Le câble du PC', 'Le DNS', 'La table de routage du routeur distant'],
+  'Le PC communique localement, donc câble et switch vont bien. Il faut vérifier l’adresse de passerelle dans `ipconfig` et l’interface (ou sous-interface) du routeur.');
+cmd('g14', 'diag',
+  'Un switch apprend quelle adresse MAC se trouve derrière quel port et range ça dans sa **table d’adresses MAC** (table CAM).',
+  'Affiche la table d’adresses MAC du switch.', [
+  ['show mac address-table', 'la commande show']
+], { ctx: 'SW1#', h: ['`show mac …` puis le nom de la table.'], why: 'Pratique pour retrouver sur quel port est branché un PC dont on connaît l’adresse MAC.' });
+qcm('g11', 'diag',
+  '`tracert` (Windows) ou `traceroute` (Linux/Cisco) affiche chaque équipement de niveau 3 traversé jusqu’à la destination.',
+  '`tracert 192.168.10.11` affiche 4 lignes. Que représente chaque ligne ?',
+  ['Un saut de niveau 3 (routeur), la dernière ligne étant la destination', 'Un switch traversé', 'Un VLAN traversé', 'Un paquet perdu'],
+  'Les switchs de niveau 2 sont invisibles pour tracert. Si la liste s’arrête avec des étoiles `* * *`, le problème est juste après le dernier équipement qui a répondu.');
+txt('g15', 'diag',
+  'Sur Linux et Cisco, la commande s’appelle `traceroute`. Sur Windows, son nom est raccourci.',
+  'Quelle commande Windows affiche le chemin suivi par les paquets ?', ['tracert'], 'tracert',
+  'Elle utilise le TTL : 1er paquet avec TTL 1, 2e avec TTL 2… Chaque routeur qui tombe à 0 renvoie un message, ce qui le fait apparaître.', ['7 lettres, version courte de traceroute.']);
+cmd('g16', 'diag',
+  '**CDP** (Cisco Discovery Protocol) permet à un équipement Cisco de voir les équipements Cisco branchés directement sur lui : nom, modèle, port.',
+  'Affiche les voisins Cisco directement connectés.', [
+  ['show cdp neighbors', 'la commande show']
+], { ctx: 'SW1#', h: ['`show cdp …` + le mot anglais pour « voisins ».'], why: 'Très utile pour retrouver un schéma réseau qu’on ne connaît pas. Version standard non Cisco : LLDP.' });
+cmd('g4', 'diag',
+  '`show running-config` est très long. On peut filtrer la sortie avec le caractère `|` suivi d’un filtre : `include`, `section` ou `begin`.',
+  'Affiche uniquement les lignes de la configuration qui contiennent « ssh ».', [
+  ['show running-config | include ssh', 'show run filtré']
+], { ctx: 'SW1#', h: ['On filtre avec le caractère `|`.', 'Le filtre ligne par ligne s’appelle `include`.'],
+  why: '`| include` garde les lignes qui contiennent le mot, `| section` garde un bloc entier, `| begin` commence l’affichage au mot. Attention : le filtre respecte les majuscules.' });
+cmd('g5', 'diag',
+  'Le filtre `| section` affiche un bloc de configuration complet : la ligne de titre et toutes les lignes indentées en dessous.',
+  'Affiche tout le bloc de configuration des lignes VTY.', [
+  ['show running-config | section line vty', 'show run filtré par section']
+], { ctx: 'SW1#', h: ['Ce n’est pas `include` : on veut le bloc entier.'], why: 'Avec `| include line vty`, on n’aurait eu que les titres, sans `login local` ni `transport input ssh`.' });
+
+/* =================== Adressage IPv4 =================== */
+qcm('i3', 'ip',
+  'Les adresses **privées** (RFC 1918) sont réservées aux réseaux internes et ne circulent pas sur Internet : 10.0.0.0/8, 172.16.0.0/12 et 192.168.0.0/16.',
+  'Laquelle de ces adresses n’est **pas** une adresse privée ?', ['172.32.0.1', '172.20.5.4', '10.200.1.1', '192.168.99.1'],
+  'La plage 172.16.0.0/12 va de 172.16.0.0 à 172.31.255.255. 172.32.0.1 est donc une adresse publique.', ['Où s’arrête exactement la plage 172.16.0.0/12 ?']);
+qcm('i7', 'ip',
+  'Certaines plages ont un usage spécial : 127.0.0.0/8 (boucle locale), 169.254.0.0/16 (APIPA), 0.0.0.0 (n’importe quelle adresse).',
+  'À quoi sert l’adresse 127.0.0.1 ?', ['Boucle locale : tester sa propre pile TCP/IP', 'Passerelle par défaut', 'Adresse de diffusion', 'Serveur DNS public'], 'Un ping vers 127.0.0.1 ne sort jamais de la machine. S’il échoue, c’est la pile réseau du PC qui est en cause.');
+txt('i1', 'ip',
+  'Un masque /n veut dire n bits à 1 en partant de la gauche. Un octet entièrement à 1 vaut 255.',
+  'Écris le masque **/24** en décimal pointé.', ['255.255.255.0'], '255.255.255.0', '24 bits à 1 = trois octets à 255, le dernier à 0.', ['3 octets pleins.']);
+txt('i2', 'ip',
+  'Quand un octet du masque est seulement en partie à 1, on additionne les bits : 128, 64, 32, 16, 8, 4, 2, 1 en partant de la gauche.',
+  'Écris le masque **/26** en décimal pointé.', ['255.255.255.192'], '255.255.255.192', '26 bits = 24 + 2 : le 4e octet a ses 2 premiers bits à 1, soit 128 + 64 = 192.', ['Le 4e octet a ses 2 premiers bits à 1.']);
+txt('i13', 'ip',
+  'Valeurs possibles d’un octet de masque : 128 (1 bit), 192 (2), 224 (3), 240 (4), 248 (5), 252 (6), 254 (7), 255 (8).',
+  'Écris le masque **/28** en décimal pointé.', ['255.255.255.240'], '255.255.255.240', '28 = 24 + 4 : le 4e octet a 4 bits à 1, soit 128 + 64 + 32 + 16 = 240.', ['4 bits à 1 dans le dernier octet.']);
+txt('i15', 'ip',
+  'En binaire, chaque bit d’un octet a un poids : 128, 64, 32, 16, 8, 4, 2, 1. Un octet vaut la somme des poids des bits à 1.',
+  'Écris 192 en binaire (8 chiffres).', ['11000000'], '11000000', '192 = 128 + 64, donc les deux premiers bits à 1 et les six autres à 0.', ['Quels poids additionner pour faire 192 ?']);
+txt('i10', 'ip',
+  'Un réseau /n a 32 − n bits pour les hôtes, donc 2^(32 − n) adresses au total.',
+  'Combien d’adresses au total dans un réseau **/24** ?', ['256'], '256', '2^8 = 256 adresses, de .0 à .255. Parmi elles, 254 utilisables pour des hôtes.', ['Il reste 8 bits pour les hôtes.']);
+txt('i4', 'ip',
+  'Nombre d’hôtes utilisables = 2^(bits d’hôte) − 2. On retire l’adresse réseau et l’adresse de diffusion.',
+  'Combien d’hôtes utilisables dans un **/30** ?', ['2', 'deux'], '2', '2^2 = 4 adresses − 2 = 2 hôtes : parfait pour un lien entre deux routeurs.', []);
+txt('i5', 'ip',
+  'Pour choisir un masque, on cherche la plus petite puissance de 2 qui contient les hôtes demandés + 2 (réseau et diffusion).',
+  'Quel est le plus petit préfixe (/n) qui permet d’avoir **50 hôtes** ?', ['/26', '26'], '/26', '50 + 2 = 52, la puissance de 2 juste au-dessus est 64 = 2^6. 32 − 6 = 26. Un /27 n’offre que 30 hôtes.', ['Cherche la plus petite puissance de 2 qui dépasse 52.']);
+txt('i6', 'ip',
+  'Découper un réseau en sous-réseaux, c’est « emprunter » des bits à la partie hôte. Chaque bit emprunté double le nombre de sous-réseaux.',
+  'Combien de sous-réseaux obtiens-tu en empruntant **3 bits** ?', ['8', 'huit'], '8', '2^3 = 8 sous-réseaux. Par exemple, un /24 découpé en /27 donne 8 sous-réseaux de 30 hôtes.', ['2 puissance le nombre de bits.']);
+qcm('i11', 'ip',
+  'Dans un sous-réseau, la première adresse est l’adresse réseau et la dernière est la diffusion : aucune des deux ne peut être donnée à un PC.',
+  'Laquelle de ces adresses peut être donnée à un PC du réseau **192.168.1.0/26** ?',
+  ['192.168.1.62', '192.168.1.63', '192.168.1.64', '192.168.1.0'],
+  'Un /26 fait 64 adresses : de .0 (réseau) à .63 (diffusion). Utilisables : .1 à .62. L’adresse .64 appartient déjà au sous-réseau suivant.', ['Taille de bloc d’un /26 = 64.']);
+qcm('i14', 'ip',
+  'Deux machines communiquent directement seulement si elles sont dans le **même réseau IP**. Sinon, chacune envoie ses paquets à sa passerelle.',
+  'PC-A est en 192.168.1.10/24 et PC-B en 192.168.2.10/24, sur le même switch et le même VLAN, sans routeur. Peuvent-ils se pinger ?',
+  ['Non, ils sont dans deux réseaux IP différents', 'Oui, ils sont sur le même switch', 'Oui, ils sont dans le même VLAN', 'Oui, si le DNS fonctionne'],
+  'Avec un /24, les 3 premiers octets désignent le réseau : 192.168.1 et 192.168.2 sont deux réseaux différents. Il faudrait un routeur, ou corriger l’adressage.');
+qcm('i12', 'ip',
+  'Le **VLSM** (masques de longueur variable) consiste à donner à chaque sous-réseau un masque adapté à son nombre de machines.',
+  'Pourquoi utiliser le VLSM ?',
+  ['Pour ne pas gaspiller d’adresses : un /30 pour un lien entre routeurs, un /24 pour un gros service', 'Pour aller plus vite', 'Parce que c’est obligatoire en IPv4', 'Pour remplacer le DHCP'],
+  'Sans VLSM, tous les sous-réseaux auraient la même taille, et un lien entre deux routeurs consommerait 254 adresses pour en utiliser 2.');
+gen('gen-net', 'ip', 'net', 'Adresse réseau');
+gen('gen-bcast', 'ip', 'bcast', 'Adresse de diffusion');
+gen('gen-hosts', 'ip', 'hosts', 'Nombre d’hôtes');
+gen('gen-mask', 'ip', 'mask', 'CIDR → masque');
+gen('gen-cidr', 'ip', 'cidr', 'Masque → CIDR');
+gen('gen-first', 'ip', 'first', 'Première adresse');
+gen('gen-last', 'ip', 'last', 'Dernière adresse');
+
+/* =================== Modèles & protocoles =================== */
+ord('m1', 'modele',
+  'Le **modèle OSI** découpe la communication réseau en 7 couches, de la plus concrète (le câble) à la plus proche de l’utilisateur (l’application).',
+  'Remets les 7 couches du modèle OSI dans l’ordre, de la 7 à la 1.', ['Application', 'Présentation', 'Session', 'Transport', 'Réseau', 'Liaison de données', 'Physique'],
+  'Moyen mnémotechnique de la couche 1 à la 7 : « Pour Le Réseau, Tout Se Passe Automatiquement » (Physique, Liaison, Réseau, Transport, Session, Présentation, Application).', ['La couche 3, celle du routeur, s’appelle « Réseau ».']);
+mat('m3', 'modele',
+  'Chaque équipement travaille à une couche différente selon l’information qu’il lit : signal, adresse MAC ou adresse IP.',
+  'Associe chaque équipement à la couche OSI où il travaille.', [['Hub', 'Couche 1 – Physique'], ['Switch', 'Couche 2 – Liaison'], ['Routeur', 'Couche 3 – Réseau']],
+  'Le hub répète le signal partout, le switch lit les adresses MAC, le routeur lit les adresses IP. Un switch de niveau 3 fait les deux derniers.');
+mat('m4', 'modele',
+  'Les données changent de nom selon la couche où on les regarde : c’est l’**encapsulation**.',
+  'Associe chaque couche à son unité de données.', [['Couche 4 – Transport', 'Segment'], ['Couche 3 – Réseau', 'Paquet'], ['Couche 2 – Liaison', 'Trame'], ['Couche 1 – Physique', 'Bit']],
+  'On parle de trame pour un switch et de paquet pour un routeur. En UDP, on parle parfois de datagramme au lieu de segment.');
+mat('m13', 'modele',
+  'Chaque protocole travaille à une couche précise.',
+  'Associe chaque protocole à sa couche.', [['HTTP', 'Application'], ['TCP', 'Transport'], ['IP', 'Réseau'], ['Ethernet', 'Liaison de données']],
+  'HTTP s’appuie sur TCP, qui s’appuie sur IP, qui s’appuie sur Ethernet : chaque couche ajoute son en-tête.');
+qcm('m11', 'modele',
+  'Chaque carte réseau a une **adresse MAC** gravée en usine, écrite en hexadécimal, par exemple `00:1A:2B:3C:4D:5E`.',
+  'Combien de bits compte une adresse MAC ?', ['48', '32', '64', '128'],
+  '48 bits, soit 6 octets. Les 3 premiers identifient le fabricant (OUI). Pour comparer : IPv4 = 32 bits, IPv6 = 128 bits.');
+qcm('m12', 'modele',
+  'Une trame envoyée en **broadcast** est reçue par toutes les machines du même réseau (du même VLAN).',
+  'Quelle est l’adresse MAC de broadcast ?', ['FF:FF:FF:FF:FF:FF', '00:00:00:00:00:00', '255.255.255.255', '01:00:5E:00:00:01'],
+  'Tous les bits à 1. 255.255.255.255 est l’équivalent en IPv4, pas une adresse MAC. Les requêtes ARP et DHCP Discover sont envoyées en broadcast.');
+txt('m7', 'modele',
+  'Pour envoyer une trame à une adresse IP de son réseau, une machine a besoin de l’adresse MAC correspondante. Elle la demande en broadcast : « Qui a 192.168.10.1 ? ».',
+  'Quel protocole fait cette correspondance IP → MAC ?', ['arp'], 'ARP',
+  'ARP (Address Resolution Protocol). La réponse est gardée quelques minutes en cache. En IPv6, c’est le protocole NDP qui fait ce travail.', ['3 lettres. C’est lui qui fait souvent perdre le premier ping.']);
+txt('m9', 'modele',
+  'Le cache ARP d’un PC garde les correspondances IP ↔ MAC récentes. On peut l’afficher pour vérifier qu’on a bien trouvé la passerelle.',
+  'Quelle commande Windows affiche la table ARP du PC ?', ['arp -a', 'arp /a'], 'arp -a', 'Si l’adresse de la passerelle n’y apparaît jamais, le PC n’arrive même pas à la joindre en local.', ['Le nom du protocole suivi d’une option.']);
+qcm('m8', 'modele',
+  'Un switch apprend l’adresse MAC **source** de chaque trame et le port d’où elle vient. Il construit ainsi sa table d’adresses MAC.',
+  'Sur quoi un switch se base-t-il pour transférer une trame ?', ['L’adresse MAC de destination et sa table d’adresses MAC', 'L’adresse IP de destination', 'Le numéro de port TCP', 'Le nom DNS'],
+  'Si la MAC de destination est connue, il envoie la trame sur le bon port uniquement. Si elle est inconnue, il l’envoie sur tous les ports du VLAN (inondation).');
+qcm('m10', 'modele',
+  '**ICMP** est le protocole des messages de contrôle et d’erreur du réseau IP.',
+  'Le ping utilise quel protocole ?', ['ICMP', 'TCP', 'UDP', 'ARP'], 'ping envoie des « Echo Request » ICMP et attend des « Echo Reply ». Un pare-feu qui bloque ICMP peut faire échouer un ping alors que le reste fonctionne.');
+qcm('m6', 'modele',
+  'Au niveau transport (couche 4), deux protocoles : **TCP**, qui vérifie que tout arrive, et **UDP**, qui envoie sans vérifier.',
+  'Quelle différence entre TCP et UDP ?', ['TCP est orienté connexion et fiable, UDP est sans connexion et plus léger', 'UDP est plus fiable que TCP', 'TCP fonctionne en couche 3', 'UDP ne peut pas transporter de DNS'],
+  'TCP : accusés de réception, retransmission, remise dans l’ordre (web, SSH, mail). UDP : rapide sans garantie (DNS, DHCP, voix sur IP, streaming, jeux).');
+qcm('m14', 'modele',
+  'UDP est choisi quand la rapidité compte plus que la garantie de livraison, ou pour des échanges très courts.',
+  'Lequel de ces protocoles utilise UDP ?', ['DHCP', 'SSH', 'HTTPS', 'FTP'], 'DHCP utilise UDP 67/68. SSH, HTTPS et FTP utilisent TCP.');
+ord('m5', 'modele',
+  'Avant d’échanger des données, TCP établit une connexion en 3 messages : le **three-way handshake**.',
+  'Remets dans l’ordre l’établissement d’une connexion TCP.', ['SYN', 'SYN-ACK', 'ACK'], 'Le client envoie SYN (« je veux me connecter »), le serveur répond SYN-ACK (« d’accord »), le client confirme avec ACK. La connexion est ouverte.');
+mat('m2', 'modele',
+  'Les ports les plus courants reviennent tout le temps en BTS et en entreprise : il faut les connaître par cœur.',
+  'Associe chaque protocole à son port.', [['HTTPS', '443'], ['SSH', '22'], ['Telnet', '23'], ['SMTP', '25'], ['RDP', '3389'], ['FTP', '21']],
+  'À retenir aussi : 53 DNS, 67/68 DHCP, 80 HTTP, 110 POP3, 143 IMAP, 389 LDAP.');
+
+/* =================== Windows & Linux =================== */
+qcm('w1', 'systemes',
+  'Dans une entreprise sous Windows, les comptes et les ordinateurs sont gérés de façon centrale sur un **contrôleur de domaine**.',
+  'À quoi sert Active Directory Domain Services (AD DS) ?', ['Centraliser comptes, ordinateurs et droits dans un annuaire', 'Distribuer des adresses IP', 'Héberger des sites web', 'Sauvegarder les fichiers'],
+  'Un utilisateur peut ainsi se connecter sur n’importe quel poste du domaine avec le même compte. AD s’appuie sur le DNS pour fonctionner.');
+qcm('w13', 'systemes',
+  'Dans Active Directory, on range les objets (utilisateurs, ordinateurs, groupes) dans des **unités d’organisation** (OU), comme des dossiers.',
+  'Quel est l’intérêt principal des OU ?', ['Organiser les objets et leur appliquer des GPO ou des délégations', 'Donner des adresses IP', 'Remplacer les groupes', 'Chiffrer les comptes'],
+  'Exemple : une OU « Comptabilité » avec ses utilisateurs, à laquelle on lie une GPO qui monte le lecteur réseau de la compta.');
+qcm('w2', 'systemes',
+  'Une **GPO** (stratégie de groupe) applique automatiquement des paramètres : fond d’écran, lecteurs réseau, restrictions, installation de logiciels…',
+  'Une GPO sert à…', ['Appliquer des paramètres à des utilisateurs ou ordinateurs du domaine', 'Créer un VLAN', 'Attribuer une IP fixe à un serveur', 'Faire une sauvegarde'],
+  'Ordre d’application : Local, Site, Domaine, OU (on retient LSDOU). La dernière appliquée l’emporte en cas de conflit.');
+txt('w3', 'systemes',
+  'Les GPO se mettent à jour toutes les 90 minutes environ. Pour tester une GPO tout de suite, on force la mise à jour sur le poste.',
+  'Quelle commande force l’application immédiate des GPO ?', ['gpupdate /force', 'gpupdate/force'], 'gpupdate /force',
+  'Ensuite, `gpresult /r` montre quelles GPO sont appliquées à l’utilisateur et à l’ordinateur.', ['Commence par « gp » + « update ».']);
+mat('w9', 'systemes',
+  'Une infrastructure d’entreprise s’appuie sur plusieurs services complémentaires.',
+  'Associe chaque outil ou service à son rôle.', [['GLPI', 'Inventaire du parc et tickets d’assistance'], ['Syslog', 'Centraliser les journaux des équipements'], ['NTP', 'Synchroniser l’heure'], ['AD DS', 'Annuaire des comptes du domaine']],
+  'L’heure est importante : avec un décalage de plus de 5 minutes, l’authentification Kerberos de l’AD échoue.');
+cmd('w4', 'systemes',
+  'Sur Linux, la commande `ip` remplace l’ancien `ifconfig`. Elle a des sous-commandes : `addr` (adresses), `route` (routage), `link` (interfaces).',
+  'Sur Linux, affiche les adresses IP des interfaces.', [
+  [['ip a', 'ip addr', 'ip address', 'ip addr show', 'ip address show', 'ip -c a', 'ip -br a'], 'la commande ip']
+], { ctx: 'user@debian:~$', h: ['Commande `ip` + le début du mot « address ».'], why: '`ip a` montre les adresses, `ip r` la table de routage, `ip link` l’état des interfaces.' });
+cmd('w10', 'systemes',
+  'La table de routage d’un serveur Linux contient notamment sa route par défaut (`default via …`), donc sa passerelle.',
+  'Sur Linux, affiche la table de routage.', [
+  [['ip route', 'ip r', 'ip route show', 'ip r show', 'route -n'], 'la commande ip']
+], { ctx: 'user@debian:~$', h: ['Toujours la commande `ip`, cette fois avec « route ».'], why: 'La ligne `default via 192.168.1.1 dev eth0` indique la passerelle.' });
+cmd('w11', 'systemes',
+  'Sur Linux, `ping` continue à l’infini jusqu’à Ctrl+C. L’option `-c` fixe le nombre de paquets (sur Windows, c’est `-n`).',
+  'Sur Linux, envoie exactement **4 pings** vers 192.168.1.1.', [
+  ['ping -c 4 192.168.1.1', 'ping avec un nombre de paquets']
+], { ctx: 'user@debian:~$', h: ['L’option vient du mot « count ».'], why: 'Sur Windows, l’équivalent est `ping -n 4 192.168.1.1` (Windows en envoie 4 par défaut).' });
+txt('w12', 'systemes',
+  'Sur Linux, les serveurs DNS utilisés par la machine sont listés dans un fichier texte du dossier `/etc`.',
+  'Quel fichier contient les serveurs DNS sur Linux ? (chemin complet)', ['/etc/resolv.conf'], '/etc/resolv.conf',
+  'On y trouve des lignes `nameserver 192.168.1.1`. Sur Debian, l’adressage des interfaces se configure dans `/etc/network/interfaces`.', ['Le nom vient de « resolver ».']);
+cmd('w5', 'systemes',
+  'Sur les Linux modernes, les services sont gérés par **systemd** avec la commande `systemctl` : `start`, `stop`, `restart`, `status`, `enable`.',
+  'Sur Debian, redémarre le service SSH.', [
+  [['systemctl restart ssh', 'sudo systemctl restart ssh', 'systemctl restart sshd', 'sudo systemctl restart sshd', 'systemctl restart ssh.service', 'sudo systemctl restart ssh.service'], 'systemctl restart']
+], { ctx: 'root@debian:~#', h: ['L’outil de gestion des services est `systemctl`.'], why: '`systemctl status ssh` vérifie l’état. `systemctl enable ssh` le lance automatiquement au démarrage.' });
+cmd('w6', 'systemes',
+  'Pour vérifier qu’un service écoute bien sur son port, on liste les ports ouverts avec `ss` (le remplaçant de `netstat`).',
+  'Sur Linux, liste les ports TCP en écoute, en numérique.', [
+  [['ss -tln', 'ss -ltn', 'ss -lnt', 'ss -tlnp', 'ss -ltnp', 'ss -lntp', 'sudo ss -tlnp', 'sudo ss -ltnp', 'netstat -tln', 'netstat -tlnp', 'netstat -ltnp', 'netstat -lnt'], 'la commande ss']
+], { ctx: 'root@debian:~#', h: ['La commande moderne s’appelle `ss`.', 'Options : t = TCP, l = en écoute (listening), n = numérique.'], why: '`ss -tlnp` ajoute le processus (p). Si le port 22 n’apparaît pas, le service SSH ne tourne pas.' });
+cmd('w14', 'systemes',
+  'Sur Debian, `adduser` crée un utilisateur de façon interactive (dossier personnel, mot de passe). `useradd` est la version basse niveau.',
+  'Crée un utilisateur nommé **alice**.', [
+  [['adduser alice', 'sudo adduser alice', 'useradd -m alice', 'sudo useradd -m alice', 'useradd alice', 'sudo useradd alice'], 'créer l’utilisateur']
+], { ctx: 'root@debian:~#', h: ['Le verbe anglais « ajouter » + « user ».'], why: 'Pour lui donner les droits administrateur : `usermod -aG sudo alice`.' });
+txt('w7', 'systemes',
+  'Sur Linux, les droits s’écrivent en chiffres : r (lecture) = 4, w (écriture) = 2, x (exécution) = 1. On additionne pour le propriétaire, le groupe et les autres.',
+  'Quelle commande donne rwx au propriétaire et r-x au groupe et aux autres ?', ['chmod 755'], 'chmod 755',
+  'rwx = 4 + 2 + 1 = 7, r-x = 4 + 1 = 5, d’où 755. Autre exemple : 644 = rw-r--r--, typique d’un fichier texte.', ['Additionne r=4, w=2, x=1 pour chaque groupe.']);
+
+/* =================== IPv6 =================== */
+qcm('i8', 'ipv6',
+  'IPv4 ne donne qu’environ 4 milliards d’adresses, ce qui ne suffit plus. **IPv6** a été créé avec un espace d’adressage immense.',
+  'Combien de bits compte une adresse IPv6 ?', ['128', '64', '32', '48'], 'IPv6 = 128 bits, écrits en 8 groupes de 4 chiffres hexadécimaux séparés par « : ». IPv4 = 32 bits, MAC = 48 bits.');
+txt('6a', 'ipv6',
+  'On raccourcit une adresse IPv6 avec deux règles : on enlève les 0 en tête de chaque groupe, et on remplace **une seule** suite de groupes à 0 par `::`.',
+  'Écris en forme courte : `2001:0db8:0000:0000:0000:0000:0000:0001`', ['2001:db8::1'], '2001:db8::1',
+  '0db8 devient db8, 0001 devient 1, et les six groupes de 0000 sont remplacés par `::`. On ne peut utiliser `::` qu’une fois, sinon on ne saurait plus combien de zéros il remplace.', ['Commence par retirer les zéros en tête de chaque groupe.']);
+qcm('i9', 'ipv6',
+  'En IPv6, chaque interface a plusieurs adresses de types différents. Le début de l’adresse indique son type.',
+  'Une adresse IPv6 qui commence par **fe80::** est une adresse…', ['Lien-local (valable sur le segment seulement)', 'Globale routable sur Internet', 'Multicast', 'De boucle locale'],
+  'fe80::/10 = lien-local, créée automatiquement sur chaque interface et jamais routée. ::1 = boucle locale, ff00::/8 = multicast, 2000::/3 = global unicast (routable sur Internet).');
+mat('6b', 'ipv6',
+  'Les préfixes IPv6 à connaître pour reconnaître le type d’une adresse.',
+  'Associe chaque adresse ou préfixe à son type.', [['::1', 'Boucle locale'], ['fe80::/10', 'Lien-local'], ['ff00::/8', 'Multicast'], ['2000::/3', 'Globale (Internet)']],
+  '::1 est l’équivalent IPv6 de 127.0.0.1.');
+qcm('6f', 'ipv6',
+  'En IPv4, le broadcast envoie un message à toutes les machines du réseau. IPv6 a supprimé ce mécanisme.',
+  'Par quoi le broadcast est-il remplacé en IPv6 ?', ['Le multicast', 'L’unicast', 'L’anycast', 'Rien, IPv6 n’en a pas besoin'],
+  'Le multicast vise seulement les machines concernées (par exemple ff02::1 pour tous les nœuds du lien, ff02::2 pour tous les routeurs), ce qui évite de déranger tout le monde.');
+qcm('6h', 'ipv6',
+  'En IPv4, ARP trouve l’adresse MAC qui correspond à une IP. ARP utilise le broadcast, qui n’existe plus en IPv6.',
+  'Quel protocole remplace ARP en IPv6 ?', ['NDP (Neighbor Discovery Protocol)', 'DHCPv6', 'ICMPv4', 'RIPng'],
+  'NDP s’appuie sur ICMPv6. Il sert aussi aux routeurs à s’annoncer (messages RA, Router Advertisement).');
+qcm('6e', 'ipv6',
+  'En IPv6, un PC peut se configurer une adresse tout seul, sans serveur DHCP : c’est **SLAAC** (configuration automatique sans état).',
+  'Comment fonctionne SLAAC ?', ['Le routeur annonce le préfixe du réseau, le PC complète l’adresse avec son identifiant d’interface', 'Le PC demande une adresse à un serveur DHCPv6', 'Le PC prend une adresse au hasard dans fe80::', 'L’administrateur tape l’adresse à la main'],
+  'Le routeur envoie des RA (Router Advertisement) avec le préfixe, par exemple 2001:db8:acad:1::/64. Le PC génère les 64 bits restants.');
+txt('6g', 'ipv6',
+  'Une adresse IPv6 se découpe en deux : le préfixe réseau et l’identifiant d’interface. Pour qu’un réseau local fonctionne avec SLAAC, le préfixe a une taille standard.',
+  'Quelle est la taille de préfixe standard d’un réseau local IPv6 ?', ['/64', '64'], '/64', '64 bits pour le réseau, 64 bits pour l’hôte. SLAAC ne fonctionne qu’avec un /64.', ['La moitié de 128.']);
+cmd('6c', 'ipv6',
+  'Par défaut, un routeur Cisco ne route pas l’IPv6. Il faut activer le routage IPv6 en mode configuration globale.',
+  'Active le routage IPv6 sur le routeur.', [
+  ['ipv6 unicast-routing', 'activer le routage IPv6']
+], { ctx: 'R1(config)#', h: ['La commande commence par `ipv6` et parle de routage « unicast ».'], why: 'Sans cette commande, le routeur a des adresses IPv6 mais ne transfère pas les paquets entre ses interfaces et n’envoie pas de RA.' });
+cmd('6d', 'ipv6',
+  'En IPv6, l’adresse et le préfixe s’écrivent ensemble, avec une barre oblique : `ipv6 address 2001:db8:1::1/64`.',
+  'Donne l’adresse **2001:db8:acad:1::1/64** à l’interface gi0/0.', [
+  ['interface gi0/0', 'entrer dans l’interface'],
+  ['ipv6 address 2001:db8:acad:1::1/64', 'l’adresse IPv6', [0]]
+], { opt: ['no shutdown'], ctx: 'R1(config)#', h: ['Pas de masque séparé en IPv6 : on écrit /64 collé à l’adresse.'], why: 'On vérifie avec `show ipv6 interface brief`. L’adresse lien-local fe80:: est créée automatiquement en plus.' });
+
+/* =================== NAT & ACL =================== */
+qcm('n1', 'nat',
+  'Les adresses privées ne circulent pas sur Internet. Le **NAT** traduit les adresses privées en adresse publique à la sortie du réseau. Le **PAT** (ou NAT overload) est la forme la plus courante.',
+  'Le PAT permet…', ['À plusieurs adresses privées de sortir avec une seule adresse publique, grâce aux numéros de port', 'De chiffrer le trafic', 'D’attribuer des IP aux PC', 'De relier deux VLAN'],
+  'Chaque connexion est distinguée par un port source différent. C’est ce que fait une box Internet à la maison.');
+mat('n9', 'nat',
+  'Il existe trois grandes formes de NAT, chacune avec son usage.',
+  'Associe chaque type de NAT à son usage.', [['NAT statique', 'Publier un serveur interne avec une IP publique fixe'], ['NAT dynamique', 'Piocher dans un pool d’IP publiques'], ['PAT (overload)', 'Tout le LAN derrière une seule IP publique']], 'Le PAT est le plus courant. Le NAT statique sert à rendre un serveur interne joignable depuis Internet.');
+cmd('n2', 'nat',
+  'Pour le PAT : on indique quelle interface est côté LAN (`ip nat inside`) et laquelle est côté Internet (`ip nat outside`), une ACL qui liste les adresses à traduire, puis la règle de traduction.',
+  'Configure le PAT : gi0/1 côté LAN, gi0/0 côté Internet, ACL 1 pour 192.168.0.0/16.', [
+  ['interface gi0/1', 'entrer dans l’interface LAN'],
+  ['ip nat inside', 'marquer le côté LAN', [0]],
+  ['interface gi0/0', 'entrer dans l’interface Internet'],
+  ['ip nat outside', 'marquer le côté Internet', [2]],
+  ['access-list 1 permit 192.168.0.0 0.0.255.255', 'l’ACL des adresses à traduire'],
+  ['ip nat inside source list 1 interface gi0/0 overload', 'la règle de traduction', [4]]
+], { ctx: 'R1(config)#', h: ['Chaque interface reçoit `ip nat inside` ou `ip nat outside`.', 'Le masque générique d’un /16 est 0.0.255.255.', 'La règle finale : `ip nat inside source list … interface … overload`.'],
+  why: 'Le mot `overload` active le PAT. On vérifie avec `show ip nat translations`.' });
+cmd('n10', 'nat',
+  'Le **NAT statique** associe en permanence une adresse privée à une adresse publique. On l’utilise pour qu’un serveur interne soit joignable depuis Internet.',
+  'Publie le serveur web 192.168.100.10 avec l’adresse publique 203.0.113.10.', [
+  ['ip nat inside source static 192.168.100.10 203.0.113.10', 'la règle statique']
+], { ctx: 'R1(config)#', h: ['Même début que le PAT : `ip nat inside source`, puis le mot `static`.', 'Ordre : adresse privée, puis adresse publique.'], why: 'Les interfaces doivent aussi être marquées `ip nat inside` / `ip nat outside`.' });
+cmd('n11', 'nat',
+  'Le routeur garde une table de toutes les traductions NAT en cours : adresse privée, adresse publique, ports.',
+  'Affiche les traductions NAT en cours.', [
+  ['show ip nat translations', 'la commande show']
+], { ctx: 'R1#', h: ['`show ip nat …` + le mot anglais pour « traductions ».'], why: 'Si la table reste vide alors que des PC naviguent, vérifie l’ACL et les interfaces inside/outside.' });
+qcm('acl1', 'nat',
+  'Une **ACL** (liste de contrôle d’accès) est une liste de règles `permit` (autoriser) ou `deny` (refuser) appliquée sur un routeur. Elle sert à filtrer qui a le droit de joindre quoi, comme un videur avec sa liste.',
+  'Dans quel cas utiliserait-on une ACL ?',
+  ['Empêcher le Wi-Fi invités d’accéder aux serveurs internes', 'Donner une adresse IP aux PC', 'Créer un VLAN', 'Accélérer le réseau'],
+  'Autres exemples : n’autoriser SSH vers les équipements que depuis le réseau des administrateurs, protéger un serveur sensible, bloquer Telnet sur tout le réseau.');
+qcm('n5', 'nat',
+  'Le routeur lit l’ACL **de haut en bas**. Dès qu’une ligne correspond au paquet, il applique la règle et arrête de lire.',
+  'Que se passe-t-il pour un paquet qui ne correspond à aucune ligne d’une ACL ?', ['Il est refusé (deny implicite)', 'Il est autorisé', 'Il est envoyé au serveur syslog', 'Il est mis en file d’attente'],
+  'Toute ACL se termine par une ligne invisible `deny any` : tout ce qui n’a pas été autorisé est refusé. Comme un videur : si ton nom n’est pas sur la liste, tu n’entres pas.',
+  ['Imagine un videur : quelqu’un n’est ni sur la liste des invités ni sur celle des interdits. Le laisse-t-il entrer ?']);
+qcm('n15', 'nat',
+  'À cause du `deny any` implicite à la fin, une ACL doit contenir au moins une ligne `permit`, sinon elle bloque tout.',
+  'Une ACL ne contient qu’une ligne : `access-list 10 deny 192.168.20.0 0.0.0.255`. Que se passe-t-il ?',
+  ['Elle bloque tout le trafic, pas seulement 192.168.20.0', 'Elle bloque seulement 192.168.20.0', 'Elle autorise tout', 'Elle est ignorée'],
+  'Le réseau 192.168.20.0 est refusé par la ligne, et tout le reste par le deny implicite. Il faut ajouter `access-list 10 permit any` à la fin.');
+txt('n3', 'nat',
+  'Les ACL et OSPF utilisent un **masque générique** (wildcard) au lieu du masque normal. Un 0 veut dire « ce bit doit correspondre », un 1 veut dire « ce bit est libre ».',
+  'Quel est le masque générique d’un réseau /24 ?', ['0.0.0.255'], '0.0.0.255', 'Wildcard = 255.255.255.255 − masque. Pour 255.255.255.0, on obtient 0.0.0.255.', ['C’est l’inverse du masque.']);
+qcm('n12', 'nat',
+  'Deux raccourcis existent dans les ACL : `any` (n’importe quelle adresse) et `host` (une seule adresse précise).',
+  'Que signifie `host 192.168.1.10` dans une ACL ?', ['L’adresse 192.168.1.10 uniquement, comme 192.168.1.10 0.0.0.0', 'Tout le réseau 192.168.1.0', 'N’importe quelle adresse', 'Le nom d’hôte du routeur'],
+  '`host 192.168.1.10` = `192.168.1.10 0.0.0.0`, et `any` = `0.0.0.0 255.255.255.255`.');
+cmd('n4', 'nat',
+  'Une ACL **standard** (numéros 1 à 99) ne filtre que sur l’adresse **source**. Elle utilise un masque générique.',
+  'Crée l’ACL standard numéro 10 qui autorise le réseau 192.168.10.0/24.', [
+  ['access-list 10 permit 192.168.10.0 0.0.0.255', 'la ligne d’ACL']
+], { ctx: 'R1(config)#', h: ['Syntaxe : `access-list <numéro> permit <réseau> <wildcard>`.', 'Le wildcard d’un /24 est 0.0.0.255.'], why: 'Tout ce qui n’est pas autorisé sera refusé par le `deny any` implicite.' });
+cmd('n14', 'nat',
+  'Une ACL standard peut protéger l’accès SSH aux équipements : on l’applique aux lignes VTY avec `access-class`, pour que seul le réseau des administrateurs puisse se connecter.',
+  'Autorise SSH uniquement depuis le réseau d’administration **192.168.50.0/24** (ACL 5, lignes VTY 0 à 15).', [
+  ['access-list 5 permit 192.168.50.0 0.0.0.255', 'l’ACL du réseau admin'],
+  [['line vty 0 15', 'line vty 0 4'], 'entrer dans les lignes VTY'],
+  ['access-class 5 in', 'appliquer l’ACL aux connexions entrantes', [1]]
+], { ctx: 'SW1(config)#', h: ['Sur les lignes VTY, on n’utilise pas `ip access-group` mais `access-class`.'],
+  why: 'Un PC hors du réseau 192.168.50.0 se fait refuser, même s’il connaît le mot de passe : le deny implicite bloque tout le reste.' });
+cmd('n13', 'nat',
+  'Une ACL **étendue** (numéros 100 à 199) filtre sur la source, la destination, le protocole et le port. Pour bloquer un seul service sans tout bloquer, on finit par une ligne qui autorise le reste.',
+  'Crée l’ACL 100 qui bloque **Telnet** (TCP 23) de partout vers partout, et autorise tout le reste.', [
+  [['access-list 100 deny tcp any any eq 23', 'access-list 100 deny tcp any any eq telnet'], 'bloquer Telnet'],
+  ['access-list 100 permit ip any any', 'autoriser le reste', [0]]
+], { ctx: 'R1(config)#', h: ['Ordre : action, protocole, source, destination, `eq` + port.', 'Sans la 2e ligne, le deny implicite bloquerait tout.'],
+  why: 'L’ordre compte : si `permit ip any any` était en premier, Telnet passerait, car le routeur s’arrête à la première ligne qui correspond.' });
+cmd('n6', 'nat',
+  'Les ACL peuvent aussi avoir un **nom** au lieu d’un numéro, ce qui est plus lisible : `ip access-list extended <NOM>`, puis les règles en dessous.',
+  'Crée l’ACL étendue nommée WEB qui autorise le HTTP du réseau 192.168.10.0/24 vers n’importe où.', [
+  ['ip access-list extended *', 'créer l’ACL nommée étendue'],
+  [['permit tcp 192.168.10.0 0.0.0.255 any eq 80', 'permit tcp 192.168.10.0 0.0.0.255 any eq www'], 'autoriser TCP 80', [0]]
+], { opt: ['deny ip any any'], ctx: 'R1(config)#', h: ['`ip access-list extended` + nom.', 'Ordre : action, protocole, source + wildcard, destination, `eq` + port.'],
+  reveal: ['ip access-list extended WEB', ' permit tcp 192.168.10.0 0.0.0.255 any eq 80'],
+  why: 'Une ACL nommée se modifie plus facilement : on peut insérer ou supprimer une ligne précise.' });
+cmd('n7', 'nat',
+  'Une ACL ne fait rien tant qu’elle n’est pas appliquée sur une interface, dans un sens : `in` (paquets qui entrent) ou `out` (paquets qui sortent).',
+  'Applique l’ACL WEB en entrée sur la sous-interface gi0/1.10.', [
+  ['interface gi0/1.10', 'entrer dans la sous-interface'],
+  ['ip access-group web in', 'appliquer en entrée', [0]]
+], { ctx: 'R1(config)#', h: ['La commande d’application est `ip access-group`.'],
+  reveal: ['interface gi0/1.10', ' ip access-group WEB in'],
+  why: 'Une seule ACL par interface, par sens et par protocole. `show ip interface gi0/1.10` indique quelle ACL est appliquée.' });
+qcm('n8', 'nat',
+  'L’emplacement d’une ACL compte : mal placée, elle bloque plus ou moins que prévu.',
+  'Où place-t-on de préférence une ACL **standard** ?', ['Près de la destination', 'Près de la source', 'Sur le switch d’accès', 'Sur toutes les interfaces'],
+  'Une ACL standard ne regarde que la source : placée près de la source, elle bloquerait ce réseau vers toutes les destinations. Une ACL étendue, plus précise, se place près de la source pour arrêter le trafic tôt.');
+
+/* =================== Commutation avancée =================== */
+qcm('t10', 'stp',
+  'On relie souvent les switchs par plusieurs chemins pour la redondance. Mais une **boucle** de niveau 2 fait tourner les broadcasts à l’infini, car les trames Ethernet n’ont pas de TTL.',
+  'Comment appelle-t-on la saturation du réseau causée par une boucle ?', ['Une tempête de broadcast', 'Une collision', 'Un conflit d’adresses', 'Un déni de service DNS'],
+  'En quelques secondes, les switchs et les liens sont saturés et plus rien ne passe. C’est pour l’éviter qu’existe le Spanning Tree.');
+qcm('t1', 'stp',
+  'Le **Spanning Tree Protocol** (STP, 802.1D) calcule un arbre sans boucle entre les switchs.',
+  'À quoi sert STP ?', ['Empêcher les boucles en bloquant des liens redondants', 'Router entre VLAN', 'Chiffrer les trunks', 'Distribuer les VLAN aux switchs'],
+  'Les liens bloqués restent en secours : si le lien principal tombe, STP en réactive un automatiquement.');
+qcm('t2', 'stp',
+  'STP élit d’abord un **pont racine** (root bridge), le centre de l’arbre. Chaque switch a un Bridge ID = priorité + adresse MAC.',
+  'Comment le pont racine est-il élu ?', ['Le plus petit Bridge ID (priorité, puis adresse MAC)', 'Le switch avec le plus de ports', 'Le premier allumé', 'Le plus grand Bridge ID'],
+  'Priorité par défaut 32768 (+ numéro de VLAN). À égalité, la plus petite MAC gagne, souvent le switch le plus vieux. D’où l’intérêt de choisir soi-même la racine.');
+cmd('t3', 'stp',
+  'On choisit le pont racine en baissant sa priorité, ou avec un raccourci Cisco qui le fait pour nous.',
+  'Fais de ce switch le pont racine du VLAN 10.', [
+  [['spanning-tree vlan 10 root primary', 'spanning-tree vlan 10 priority 4096', 'spanning-tree vlan 10 priority 0'], 'la commande spanning-tree']
+], { ctx: 'SW-CORE(config)#', h: ['Il existe un raccourci qui se termine par `root primary`.'], why: 'La racine doit être un switch central et puissant (cœur de réseau). La priorité se règle par multiples de 4096.' });
+cmd('t11', 'stp',
+  'Pour voir qui est la racine, le rôle de chaque port (root, designated, alternate) et son état, on affiche l’état du spanning-tree.',
+  'Affiche l’état du spanning-tree.', [
+  [['show spanning-tree', 'show spanning-tree vlan *'], 'la commande show']
+], { ctx: 'SW1#', h: ['`show` + le nom du protocole en entier.'], why: 'La ligne « This bridge is the root » indique que ce switch est la racine.' });
+ord('t6', 'stp',
+  'En STP classique, un port qui s’active passe par plusieurs états avant de transmettre, pour être sûr de ne pas créer de boucle.',
+  'Remets dans l’ordre les états d’un port en STP classique (802.1D).', ['Blocking', 'Listening', 'Learning', 'Forwarding'],
+  'Listening (15 s) puis Learning (15 s) : c’est pour ça qu’un port met environ 30 secondes à passer au vert quand on branche un PC.');
+cmd('t4', 'stp',
+  '**Rapid PVST+** est la version rapide de STP (802.1w), calculée par VLAN. Elle converge en quelques secondes au lieu de 30 à 50.',
+  'Passe le switch en Rapid PVST+.', [['spanning-tree mode rapid-pvst', 'le mode STP']], { ctx: 'SW-CORE(config)#', h: ['`spanning-tree mode …`'], why: 'Tous les switchs du réseau devraient utiliser le même mode.' });
+cmd('t5', 'stp',
+  '**PortFast** fait passer un port directement en forwarding (pas d’attente de 30 s). **BPDU Guard** coupe le port s’il reçoit des messages STP, c’est-à-dire si quelqu’un y branche un switch.',
+  'Active PortFast et BPDU Guard sur le port fa0/1 où est branché un PC.', [
+  ['interface fa0/1', 'entrer dans l’interface'],
+  ['spanning-tree portfast', 'PortFast', [0]],
+  ['spanning-tree bpduguard enable', 'BPDU Guard', [0]]
+], { ctx: 'SW1(config)#', h: ['Les deux commandes commencent par `spanning-tree`.'], why: 'À n’utiliser que sur les ports qui vont vers des PC, jamais sur les liens entre switchs.' });
+qcm('t13', 'stp',
+  'Un **EtherChannel** regroupe plusieurs liens physiques en un seul lien logique. Deux protocoles de négociation existent : PAgP (Cisco) et LACP.',
+  'Quel protocole d’EtherChannel est un standard ouvert (IEEE 802.3ad) ?', ['LACP', 'PAgP', 'DTP', 'VTP'],
+  'LACP fonctionne entre équipements de marques différentes. Modes LACP : active / passive. Modes PAgP : desirable / auto.');
+cmd('t7', 'stp',
+  'L’EtherChannel additionne la bande passante, et STP voit un seul lien (Port-channel), donc il ne bloque rien.',
+  'Regroupe gi0/1 et gi0/2 dans l’EtherChannel 1 en LACP actif.', [
+  [['interface range gi0/1-2', 'interface range gi0/1-gi0/2', 'interface range gi0/1,gi0/2'], 'sélectionner les deux ports'],
+  ['channel-group 1 mode active', 'créer le groupe en LACP', [0]]
+], { ctx: 'SW-CORE(config)#', h: ['On sélectionne plusieurs ports avec `interface range`.', 'LACP actif = `mode active` (PAgP serait `desirable`).'], why: 'On vérifie avec `show etherchannel summary`. Les ports doivent avoir la même vitesse et la même config.' });
+cmd('t8', 'stp',
+  'Un **switch de niveau 3** peut router entre VLAN lui-même, sans routeur externe. On active le routage puis on crée une SVI par VLAN, qui sert de passerelle.',
+  'Sur un switch de niveau 3, active le routage et crée la passerelle 192.168.10.1/24 du VLAN 10.', [
+  ['ip routing', 'activer le routage'],
+  ['interface vlan 10', 'créer la SVI du VLAN 10'],
+  ['ip address 192.168.10.1 255.255.255.0', 'adresse de la SVI', [1]]
+], { opt: ['no shutdown'], ctx: 'SW-L3(config)#', h: ['Une seule commande globale active le routage.'], why: 'Plus rapide que le router-on-a-stick, car le routage se fait dans le matériel du switch, sans passer par un câble unique.' });
+qcm('t12', 'stp',
+  '**VTP** propage automatiquement la liste des VLAN d’un switch serveur vers les switchs clients. Il existe trois modes : server, client, transparent.',
+  'Dans quel mode VTP un switch garde sa propre liste de VLAN sans appliquer celles des autres ?', ['Transparent', 'Server', 'Client', 'Off-line'],
+  'En mode transparent, il relaie les annonces VTP mais ne les applique pas. Beaucoup d’entreprises l’utilisent par sécurité.');
+qcm('t9', 'stp',
+  'VTP utilise un **numéro de révision** : le switch qui a le plus grand numéro impose sa liste de VLAN aux autres.',
+  'Quel risque si on branche un switch qui a un numéro de révision plus élevé ?', ['Il peut écraser la liste des VLAN de tout le domaine', 'Il bloque le trunk', 'Il change les adresses IP', 'Aucun risque'],
+  'Un vieux switch de test branché au réseau peut supprimer d’un coup tous les VLAN de production. D’où l’intérêt du mode transparent ou de remettre la révision à 0.');
+qcm('t14', 'stp',
+  'Si la passerelle d’un réseau tombe en panne, tous les PC perdent l’accès aux autres réseaux. **HSRP** (Cisco) ou **VRRP** (standard) évitent ce point unique de panne.',
+  'Que fait HSRP ?', ['Deux routeurs partagent une adresse IP de passerelle virtuelle : si l’un tombe, l’autre prend le relais', 'Il double la bande passante', 'Il distribue les adresses IP', 'Il chiffre le trafic entre routeurs'],
+  'Les PC utilisent l’adresse virtuelle comme passerelle et ne voient rien du basculement.');
+
+/* =================== Sécurité réseau =================== */
+qcm('c9', 'secu',
+  'Le **durcissement** (hardening) consiste à réduire la surface d’attaque d’un équipement. L’ANSSI publie des recommandations à ce sujet.',
+  'Lequel de ces réflexes fait partie du durcissement ?', ['Désactiver les services et ports inutiles', 'Garder Telnet pour le dépannage', 'Utiliser le même mot de passe partout', 'Laisser tous les ports dans le VLAN 1'],
+  'Autres bonnes pratiques : comptes nominatifs, mots de passe forts, SSH uniquement, mises à jour, journaux centralisés, sauvegarde des configurations.');
+cmd('c2', 'secu',
+  'Un port de switch inutilisé mais actif permet à n’importe qui de brancher un PC sur le réseau. Bonne pratique : éteindre les ports inutilisés.',
+  'Désactive les ports inutilisés fa0/11 à fa0/23.', [
+  [['interface range fa0/11-23', 'interface range fa0/11-fa0/23'], 'sélectionner la plage'],
+  ['shutdown', 'éteindre', [0]]
+], { ctx: 'SW1(config)#', h: ['`interface range` puis une seule commande.'], why: 'On peut aussi les placer dans un VLAN « poubelle » inutilisé.' });
+cmd('c1', 'secu',
+  'La **port-security** limite le nombre d’adresses MAC autorisées sur un port. Avec `sticky`, le switch retient automatiquement la première MAC vue. En cas de violation, il peut couper le port.',
+  'Sur fa0/5 (port d’accès), active la port-security en mode sticky et coupe le port en cas de violation.', [
+  ['interface fa0/5', 'entrer dans l’interface'],
+  ['switchport mode access', 'mode accès (obligatoire)', [0]],
+  ['switchport port-security', 'activer la port-security', [1]],
+  ['switchport port-security mac-address sticky', 'apprentissage sticky', [2]],
+  ['switchport port-security violation shutdown', 'action en cas de violation', [2]]
+], { opt: ['switchport port-security maximum 1', 'switchport port-security maximum 2'], ctx: 'SW1(config)#',
+  h: ['La port-security ne s’active pas sur un port en mode dynamique : il faut d’abord le mode accès.', 'Toutes les lignes après le mode accès commencent par `switchport port-security`.'],
+  why: 'Si quelqu’un débranche le PC et branche le sien, le port se coupe. Par défaut, une seule MAC est autorisée.' });
+qcm('c10', 'secu',
+  'Quand la port-security détecte une violation en mode `shutdown`, le port passe dans un état spécial et ne transmet plus rien.',
+  'Dans quel état se retrouve un port coupé par la port-security ?', ['err-disabled', 'administratively down', 'notconnect', 'blocking'],
+  'Pour le réactiver : `shutdown` puis `no shutdown` sur l’interface, après avoir réglé le problème.');
+cmd('c11', 'secu',
+  'Pour vérifier la port-security d’un port : nombre de MAC autorisées, MAC apprises, compteur de violations.',
+  'Affiche l’état de la port-security du port fa0/5.', [
+  ['show port-security interface fa0/5', 'la commande show']
+], { ctx: 'SW1#', h: ['`show port-security` + `interface` + le port.'], why: 'La ligne « Security Violation Count » indique combien de violations ont eu lieu.' });
+qcm('c12', 'secu',
+  'Le **VLAN hopping** est une attaque où un pirate essaie d’atteindre un VLAN qui n’est pas le sien, en se faisant passer pour un switch ou en ajoutant deux étiquettes 802.1Q.',
+  'Quelle mesure protège contre le VLAN hopping ?', ['Mettre les ports PC en access fixe et utiliser un VLAN natif inutilisé', 'Activer Telnet', 'Mettre tous les ports en trunk', 'Utiliser le VLAN 1 partout'],
+  'On désactive aussi la négociation automatique de trunk (`switchport nonegotiate`) et on n’utilise jamais le VLAN 1 pour les données.');
+cmd('c14', 'secu',
+  'Un faux serveur DHCP branché sur le réseau peut donner une fausse passerelle aux PC et intercepter leur trafic. Le **DHCP snooping** n’accepte les réponses DHCP que sur les ports déclarés de confiance.',
+  'Active le DHCP snooping pour le VLAN 10 et déclare gi0/1 (vers le vrai serveur) de confiance.', [
+  ['ip dhcp snooping', 'activer globalement'],
+  ['ip dhcp snooping vlan 10', 'activer sur le VLAN 10'],
+  ['interface gi0/1', 'entrer dans l’interface vers le serveur'],
+  ['ip dhcp snooping trust', 'déclarer le port de confiance', [2]]
+], { ctx: 'SW1(config)#', h: ['Toutes les lignes, sauf le changement d’interface, commencent par `ip dhcp snooping`.', 'Le mot pour « de confiance » est `trust`.'],
+  why: 'Les ports non déclarés de confiance ne peuvent pas envoyer d’Offer DHCP : le faux serveur est neutralisé.' });
+mat('c13', 'secu',
+  'À chaque attaque de niveau 2 correspond une protection sur le switch.',
+  'Associe chaque attaque à sa protection.', [
+  ['Saturation de la table MAC', 'Port-security'], ['Faux serveur DHCP', 'DHCP snooping'], ['Switch pirate qui crée une boucle', 'BPDU Guard'], ['Accès SSH depuis n’importe quel réseau', 'ACL sur les lignes VTY']
+], 'Ces protections s’ajoutent les unes aux autres : on parle de défense en profondeur.');
+cmd('c3', 'secu',
+  'Par défaut, les mots de passe définis avec `password` apparaissent en clair dans `show running-config`.',
+  'Chiffre les mots de passe qui apparaissent en clair dans la configuration.', [['service password-encryption', 'la commande de service']],
+  { ctx: 'SW1(config)#', h: ['La commande commence par `service`.'], why: 'Ce chiffrement (type 7) est faible et se casse facilement. Il évite seulement la lecture par-dessus l’épaule. Mieux : utiliser `secret` partout.' });
+cmd('c15', 'secu',
+  'On peut imposer une longueur minimale aux mots de passe configurés sur l’équipement.',
+  'Impose des mots de passe d’au moins **10 caractères**.', [['security passwords min-length 10', 'la commande security']],
+  { ctx: 'SW1(config)#', h: ['La commande commence par `security passwords`.'], why: 'Un mot de passe trop court est refusé avec un message d’erreur.' });
+cmd('c4', 'secu',
+  'Centraliser les journaux (logs) sur un serveur **syslog** permet de garder une trace même si l’équipement redémarre ou est compromis.',
+  'Envoie les journaux du routeur au serveur syslog 192.168.100.40.', [[['logging host 192.168.100.40', 'logging 192.168.100.40'], 'la commande logging']],
+  { ctx: 'R1(config)#', h: ['La commande commence par `logging`.'], why: 'Pense aussi à synchroniser l’heure (NTP), sinon les horodatages des journaux sont inutilisables.' });
+qcm('c5', 'secu',
+  'Le Wi-Fi passe dans l’air : n’importe qui à portée peut capter les ondes. Le chiffrement est donc essentiel.',
+  'Quelle sécurité Wi-Fi faut-il privilégier aujourd’hui ?', ['WPA3 (ou WPA2 avec AES au minimum)', 'WEP', 'WPA avec TKIP', 'Un réseau ouvert caché'],
+  'WEP et TKIP sont cassés depuis longtemps. Cacher le SSID ne protège rien : il se retrouve facilement.');
+qcm('c6', 'secu',
+  'En entreprise, on évite un mot de passe Wi-Fi unique partagé par tous. Avec **802.1X** (WPA2/WPA3-Entreprise), chaque utilisateur se connecte avec son propre compte.',
+  'À quoi sert le serveur RADIUS dans ce cas ?', ['Authentifier chaque utilisateur avec son propre compte', 'Distribuer les adresses IP', 'Chiffrer le disque des PC', 'Diffuser le SSID'],
+  'RADIUS vérifie les identifiants, souvent ceux de l’Active Directory. Si un salarié part, on désactive son compte sans changer le mot de passe Wi-Fi de tout le monde.');
+qcm('c7', 'secu',
+  'Un **VPN** crée un tunnel chiffré à travers Internet.',
+  'Pour relier deux sites d’une entreprise de façon chiffrée, on met en place…', ['Un VPN site à site (IPsec)', 'Un VLAN commun', 'Une route statique seule', 'Un serveur DHCP partagé'],
+  'IPsec chiffre le trafic entre les deux routeurs ou pare-feu. Pour un salarié en télétravail, on utilise plutôt un VPN d’accès distant (OpenVPN, WireGuard…).');
+qcm('c8', 'secu',
+  'On sépare le réseau en zones de confiance différentes, avec un pare-feu entre elles.',
+  'Une DMZ, c’est…', ['Une zone isolée où l’on place les serveurs accessibles depuis Internet', 'Le VLAN de management', 'Un câble croisé', 'Une ACL standard'],
+  'Si un serveur web de la DMZ est piraté, le pare-feu empêche l’attaquant d’atteindre le réseau interne.');
+
+const QBYID = Object.fromEntries(QS.map(q => [q.id, q]));
+if (typeof module !== 'undefined') module.exports = { WORLDS, QS, QBYID };
+/* ===== Interface du jeu ===== */
+const GENCTX = {
+  net: 'L’**adresse réseau** est la première adresse d’un sous-réseau (tous les bits d’hôte à 0). Méthode rapide : repère l’octet du masque qui n’est ni 255 ni 0, calcule la taille de bloc (256 − cette valeur), puis prends le multiple de ce bloc juste en dessous (ou égal) de l’octet de l’adresse.',
+  bcast: 'L’**adresse de diffusion** (broadcast) est la dernière adresse d’un sous-réseau (tous les bits d’hôte à 1). Elle vaut : adresse réseau + taille de bloc − 1, sur l’octet qui « coupe ».',
+  first: 'La **première adresse utilisable** est celle qui suit l’adresse réseau : adresse réseau + 1. C’est souvent celle qu’on donne à la passerelle.',
+  last: 'La **dernière adresse utilisable** est celle qui précède la diffusion : adresse de diffusion − 1.',
+  hosts: 'Avec un masque /n, il reste 32 − n bits pour les hôtes. Nombre d’hôtes utilisables = 2^(32 − n) − 2, car l’adresse réseau et la diffusion ne peuvent pas être données à une machine.',
+  mask: 'La notation /n (CIDR) donne le nombre de bits à 1 dans le masque, en partant de la gauche. Un octet plein vaut 255, un octet partiel prend une des valeurs 128, 192, 224, 240, 248, 252, 254.',
+  cidr: 'Pour passer d’un masque en décimal à la notation /n, on compte les bits à 1 : 255 = 8 bits, 254 = 7, 252 = 6, 248 = 5, 240 = 4, 224 = 3, 192 = 2, 128 = 1.'
+};
+const LVL = { 'Bases': 'b', 'Intermédiaire': 'm', 'Avancé': 'a' };
+
+const $app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = s => esc(s).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const KIND = { qcm: 'QCM', cmd: 'Commande à taper', txt: 'Réponse à écrire', ord: 'Remettre dans l’ordre', mat: 'Association', gen: 'Calcul' };
+const RANKS = [[0, 'Câble débranché'], [60, 'Stagiaire réseau'], [160, 'Technicien de proximité'], [300, 'Technicien réseau'], [480, 'Admin junior'],
+  [700, 'Administrateur réseau'], [960, 'Expert dépannage'], [1260, 'Ingénieur réseau'], [1600, 'Architecte réseau']];
+const FIXED = QS.filter(q => q.t !== 'gen');
+const GENS = QS.filter(q => q.t === 'gen');
+const LOGO = '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="1" y="1" width="28" height="28" rx="7" fill="var(--term-bg)"/><path d="M8 20 15 9l7 11M8 20h14" stroke="var(--accent)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="9" r="2.6" fill="var(--term-ok)"/><circle cx="8" cy="20" r="2.6" fill="var(--term-fg)"/><circle cx="22" cy="20" r="2.6" fill="var(--term-fg)"/></svg>';
+
+let S = { xp: 0, done: {}, fail: {}, best: 0 };
+try { const raw = localStorage.getItem('reseau-quest-v1'); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) { }
+const save = () => { try { localStorage.setItem('reseau-quest-v1', JSON.stringify(S)); } catch (e) { } };
+
+function rankOf(xp) {
+  let i = 0; while (i + 1 < RANKS.length && xp >= RANKS[i + 1][0]) i++;
+  const cur = RANKS[i][0], nxt = RANKS[i + 1] ? RANKS[i + 1][0] : null;
+  return { i, name: RANKS[i][1], pct: nxt ? Math.round((xp - cur) / (nxt - cur) * 100) : 100, nxt };
+}
+function toast(t) {
+  document.querySelectorAll('.toast').forEach(n => n.remove());
+  const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = t;
+  document.body.appendChild(d); setTimeout(() => d.remove(), 2600);
+}
+function topBar() {
+  const r = rankOf(S.xp);
+  return `<header class="top"><button class="brand" data-act="home" aria-label="Retour à l’accueil">${LOGO}<b>Réseau Quest</b></button>
+  <div class="player"><div class="rank"><div class="rank-row"><strong>${esc(r.name)}</strong><span class="muted">niv. ${r.i + 1}${r.nxt ? ` · ${r.nxt - S.xp} XP avant le suivant` : ''}</span></div>
+  <div class="bar" role="progressbar" aria-valuenow="${r.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${r.pct}%"></i></div></div>
+  <span class="xpchip">${S.xp} XP</span></div></header>`;
+}
+
+/* ---------- Accueil ---------- */
+let G = null, P = null, confirmReset = false, ctxOpen = true;
+try { if (localStorage.getItem('reseau-quest-ctx') === '0') ctxOpen = false; } catch (e) { }
+function home() {
+  G = null; P = null;
+  const done = FIXED.filter(q => S.done[q.id] != null).length;
+  const failN = Object.keys(S.fail).filter(id => QBYID[id]).length;
+  const worlds = WORLDS.map(w => {
+    const qs = FIXED.filter(q => q.w === w.id), d = qs.filter(q => S.done[q.id] != null).length;
+    const gens = GENS.filter(q => q.w === w.id).length;
+    return `<button class="world" data-act="world" data-id="${w.id}">
+      <div class="world-h"><h3>${esc(w.name)}</h3><span class="tag lv-${LVL[w.tag]}">${esc(w.tag)}</span></div>
+      <p>${esc(w.blurb)}</p>
+      <div class="leds" aria-hidden="true">${qs.map(q => `<span class="led ${S.done[q.id] != null ? 'on' : S.fail[q.id] ? 'ko' : ''}"></span>`).join('')}</div>
+      <div class="world-f"><span>${d}/${qs.length} réussies${gens ? ` · +${gens} calculs` : ''}</span>${d === qs.length ? '<span class="done-badge">Monde terminé</span>' : ''}</div></button>`;
+  }).join('');
+  $app.innerHTML = topBar() + `
+  <section class="hero">
+    <div><h1>Monte en grade, une commande à la fois.</h1>
+      <p>Le programme réseau du BTS SIO SISR, des bases (VLAN, routage, DHCP) jusqu’à la sécurité. Chaque question commence par un rappel du contexte. Tu tapes les vraies commandes Cisco et Linux. Si tu te trompes, tu choisis : réfléchir encore, un indice, ou la réponse expliquée.</p>
+      <p class="muted"><strong>${done}</strong> défis réussis sur ${FIXED.length}${S.best > 2 ? ` · meilleure série : ${S.best}` : ''}</p></div>
+    <div class="prompt" aria-hidden="true"><span class="d">SW2#</span> show interfaces trunk<br>Gig0/2      <span class="o">10,20,99</span><br><span class="d">SW2#</span> show ip interface brief | include Vlan<br>Vlan99   192.168.99.10  up  <span class="o">up</span><br><span class="d">C:\\&gt;</span> ssh -l admin 192.168.99.10<br>Password: <span class="cursor"></span></div>
+  </section>
+  <section class="modes">
+    <button class="mode" data-act="defi"><span class="label">Mode arcade</span><h3>Défi éclair</h3><p>10 questions tirées au hasard dans tous les mondes. 3 vies, bonus de série.</p></button>
+    <button class="mode" data-act="ipwork"><span class="label">Entraînement</span><h3>Atelier IP</h3><p>Calculs générés à l’infini : réseau, diffusion, hôtes, masques, CIDR.</p></button>
+    <button class="mode" data-act="rev" ${failN ? '' : 'disabled'}><span class="label">Révision</span><h3>Mes erreurs</h3><p>${failN ? `${failN} question${failN > 1 ? 's' : ''} à retravailler.` : 'Rien à revoir pour l’instant. Les questions ratées arriveront ici.'}</p></button>
+  </section>
+  <div class="sec-head"><h2>Les mondes</h2><span class="label">Une LED verte par question réussie</span></div>
+  <section class="worlds">${worlds}</section>
+  <footer class="foot"><span>Ta progression est enregistrée dans ce navigateur uniquement.</span>
+    <span class="reset-box">${confirmReset ? '<span>Tout effacer ?</span><button class="linkbtn" data-act="resetyes">Oui, remettre à zéro</button><button class="linkbtn" data-act="resetno">Annuler</button>' : '<button class="linkbtn" data-act="reset">Réinitialiser ma progression</button>'}</span></footer>`;
+}
+
+/* ---------- Monde ---------- */
+function world(id) {
+  G = null; P = null;
+  const w = WORLDS.find(x => x.id === id), qs = QS.filter(q => q.w === id);
+  const rows = qs.map((q, i) => {
+    const st = q.t === 'gen' ? '<span class="st muted">∞</span>' : S.done[q.id] != null ? `<span class="st" style="color:var(--good)">+${S.done[q.id]} XP</span>` : S.fail[q.id] ? '<span class="st" style="color:var(--bad)">à revoir</span>' : '<span class="st muted">—</span>';
+    const label = q.t === 'gen' ? `Calcul aléatoire : ${q.label}` : q.q;
+    return `<button class="stage" data-act="stage" data-w="${id}" data-i="${i}"><span class="num">${String(i + 1).padStart(2, '0')}</span><span><span class="kind">${KIND[q.t]}</span><span class="qt">${fmt(label)}</span></span>${st}</button>`;
+  }).join('');
+  $app.innerHTML = topBar() + `<button class="back" data-act="home">← Tous les mondes</button>
+  <div class="whead"><div><span class="tag lv-${LVL[w.tag]}">${esc(w.tag)}</span><h1 style="margin-top:8px">${esc(w.name)}</h1><p class="muted" style="margin:6px 0 0">${esc(w.blurb)}</p></div>
+  <button class="btn primary" data-act="playworld" data-w="${id}">Jouer le monde</button></div>
+  <div class="stages">${rows}</div>`;
+}
+
+/* ---------- Session de jeu ---------- */
+function start(list, mode, back, title) {
+  G = { list, i: 0, mode, back, title, lives: mode === 'defi' ? 3 : null, gained: 0, ok: 0, ko: 0, streak: 0, best: 0 };
+  load();
+}
+function load() {
+  let q = G.list[G.i];
+  if (q.t === 'gen') q = Object.assign(genIp(q.kind), { id: q.id, w: q.w, gen: true, label: q.label, c: GENCTX[q.kind] });
+  P = { q, attempts: 0, hints: 0, hintLog: [], over: false, revealed: false, fb: null, val: '', echo: null, lastMiss: null, lifeLost: false };
+  if (q.t === 'qcm') P.opts = shuffle(q.o.map((t, i) => ({ t, ok: i === 0, st: '' })));
+  if (q.t === 'ord') { const base = q.items.map((t, i) => ({ t, i })); let p; do { p = shuffle(base); } while (p.every((x, k) => x.i === k)); P.pool = p; P.seq = []; }
+  if (q.t === 'mat') { P.right = shuffle(q.pairs.map((p, i) => ({ t: p[1], i }))); P.locked = new Set(); P.sel = null; P.errs = 0; P.flash = null; }
+  renderPlay(true);
+}
+function renderPlay(focusInput) {
+  const q = P.q, w = WORLDS.find(x => x.id === q.w);
+  const endless = G.mode === 'ip';
+  const pct = endless ? 100 : Math.round(G.i / G.list.length * 100);
+  $app.innerHTML = topBar() + `<div class="playbar"><button class="back" data-act="quit">← Quitter</button>
+    <div class="progress">${G.streak >= 2 ? `<span class="streak">série ×${G.streak}</span>` : ''}${G.lives != null ? `<span class="lives" aria-label="${G.lives} vies">${'♥'.repeat(G.lives)}<span style="opacity:.25">${'♥'.repeat(3 - G.lives)}</span></span>` : ''}
+    <span>${endless ? `Calcul n°${G.i + 1}` : `${G.i + 1}/${G.list.length}`}</span>${endless ? '' : `<span class="bar"><i style="width:${pct}%"></i></span>`}</div></div>
+  <article class="card">
+    <div class="qhead"><span class="tag">${esc(w ? w.name : '')}</span><span class="kind" style="margin:0">${q.gen ? 'Calcul · ' + esc(q.label) : KIND[q.t]}</span></div>
+    ${q.c ? `<details class="ctxbox" ${ctxOpen ? 'open' : ''}><summary>Le contexte</summary><p>${fmt(q.c)}</p></details>` : ''}
+    <p class="qtext">${fmt(q.q)}</p>
+    ${q.show ? `<pre class="term">${esc(q.show)}</pre>` : ''}
+    <div id="body">${body()}</div>
+    <div class="fb" id="fb" aria-live="polite">${fbHtml()}</div>
+  </article>`;
+  const inp = document.getElementById('ans');
+  if (P.over) { const nb = document.querySelector('[data-act="next"]'); if (nb) nb.focus(); }
+  else if (focusInput && inp && matchMedia('(pointer:fine)').matches) inp.focus();
+}
+function redraw() {
+  document.getElementById('body').innerHTML = body();
+  document.getElementById('fb').innerHTML = fbHtml();
+}
+function body() {
+  const q = P.q, dis = P.over ? 'disabled' : '';
+  const hintBtn = P.over ? '' : `<button class="btn hint" data-act="hint">Indice</button>`;
+  if (q.t === 'qcm') {
+    return `<div class="opts">${P.opts.map((o, i) => {
+      const cls = P.over && o.ok ? 'right' : o.st;
+      return `<button class="opt ${cls}" data-act="pick" data-i="${i}" ${P.over || o.st ? 'disabled' : ''}><span class="k">${'ABCDEF'[i]}</span><span>${fmt(o.t)}</span></button>`;
+    }).join('')}</div>${hintBtn ? `<div class="actions" style="margin-top:12px">${hintBtn}</div>` : ''}`;
+  }
+  if (q.t === 'cmd') {
+    const one = q.lines.length === 1;
+    return `<div class="termbox"><span class="ctx">${esc(q.ctx || '#')}</span>
+      <textarea id="ans" class="cmdin ${one ? 'one' : ''}" rows="${one ? 1 : 5}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Tes commandes" placeholder="${one ? 'Tape la commande puis Entrée' : 'Une commande par ligne… Ctrl+Entrée pour valider'}" ${P.over ? 'readonly' : ''}>${esc(P.val)}</textarea></div>
+      ${P.over ? '' : `<div class="actions" style="margin-top:12px"><button class="btn primary" data-act="submit">Valider</button>${hintBtn}<span class="kbd">${one ? '' : `${q.lines.length} lignes attendues · `}abréviations IOS acceptées (sh run, int gi0/1…)</span></div>`}`;
+  }
+  if (q.t === 'txt') {
+    return `<input id="ans" class="txtin" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Ta réponse" placeholder="Ta réponse" value="${esc(P.val)}" ${P.over ? 'readonly' : ''}>
+      ${P.over ? '' : `<div class="actions" style="margin-top:12px"><button class="btn primary" data-act="submit">Valider</button>${hintBtn}</div>`}`;
+  }
+  if (q.t === 'ord') {
+    return `<div class="label" style="margin-bottom:6px">Ta séquence</div><div class="seq">${P.seq.map((it, k) => `<button class="chip ${P.over ? (it.i === k ? 'okp' : 'kop') : ''}" data-act="unseq" data-k="${k}" ${dis}>${fmt(it.t)}</button>`).join('')}</div>
+      ${P.pool.length ? `<div class="label" style="margin:14px 0 6px">Pièces à placer</div><div class="pool">${P.pool.map((it, k) => `<button class="chip" data-act="toseq" data-k="${k}" ${dis}>${fmt(it.t)}</button>`).join('')}</div>` : ''}
+      ${P.over ? '' : `<div class="actions" style="margin-top:14px"><button class="btn primary" data-act="submit">Valider</button>${hintBtn}<button class="btn" data-act="clearseq">Tout retirer</button></div>`}`;
+  }
+  if (q.t === 'mat') {
+    const sel = (side, i) => P.sel && P.sel.side === side && P.sel.i === i ? 'sel' : '';
+    const fl = (side, i) => P.flash && P.flash[side] === i ? 'flash' : '';
+    const L = q.pairs.map((p, i) => `<button class="mitem l ${P.locked.has(i) ? 'locked' : ''} ${sel('l', i)} ${fl('l', i)}" data-act="mpick" data-side="l" data-i="${i}" ${P.locked.has(i) || P.over ? 'disabled' : ''}>${P.locked.has(i) ? `<span class="pn">${i + 1}</span>` : ''}${fmt(p[0])}</button>`).join('');
+    const R = P.right.map(r => `<button class="mitem r ${P.locked.has(r.i) ? 'locked' : ''} ${sel('r', r.i)} ${fl('r', r.i)}" data-act="mpick" data-side="r" data-i="${r.i}" ${P.locked.has(r.i) || P.over ? 'disabled' : ''}>${P.locked.has(r.i) ? `<span class="pn">${r.i + 1}</span>` : ''}${fmt(r.t)}</button>`).join('');
+    return `<div class="pairs"><div class="col">${L}</div><div class="col">${R}</div></div>
+      <p class="legend">Choisis un élément d’un côté, puis ce qui va avec de l’autre côté. Erreurs : ${P.errs}</p>${hintBtn ? `<div class="actions">${hintBtn}</div>` : ''}`;
+  }
+  return '';
+}
+function answerHtml() {
+  const q = P.q;
+  if (q.t === 'cmd') {
+    const lines = q.reveal || q.lines.map(l => (Array.isArray(l[0]) ? l[0][0] : l[0]).replace(/\*/g, '<au choix>'));
+    const alts = q.lines.filter(l => Array.isArray(l[0]) && l[0].length > 1).map(l => l[0].slice(1, 4).join('  ·  '));
+    return `<pre class="term">${esc(lines.join('\n'))}</pre>${alts.length ? `<p class="legend">Aussi accepté : ${alts.map(esc).join(' — ')}</p>` : ''}`;
+  }
+  if (q.t === 'txt') return `<p><code>${esc(q.ans)}</code></p>`;
+  if (q.t === 'qcm') return `<p><strong>${fmt(q.o[0])}</strong></p>`;
+  if (q.t === 'ord') return `<ol style="margin:0;padding-left:20px">${q.items.map(t => `<li>${fmt(t)}</li>`).join('')}</ol>`;
+  if (q.t === 'mat') return `<ul style="margin:0;padding-left:20px">${q.pairs.map(p => `<li>${fmt(p[0])} → ${fmt(p[1])}</li>`).join('')}</ul>`;
+  return '';
+}
+function fbHtml() {
+  let h = '';
+  if (P.echo && P.echo.length) {
+    const odd = P.echo.some(r => r.st !== 'ok');
+    h += `<div><pre class="term echo">${P.echo.map(r => `<span class="r ${r.st}">${esc(r.text)}</span>`).join('')}</pre>${odd ? '<p class="legend" style="margin:6px 0 0">✓ correcte · ✗ incorrecte · ↕ bonne commande, mais trop tôt · · ignorée ou facultative</p>' : ''}</div>`;
+  }
+  if (P.hintLog.length) h += `<ul class="hints">${P.hintLog.map((t, i) => `<li><b>Indice ${i + 1}</b> · ${fmt(t)}</li>`).join('')}</ul>`;
+  const f = P.fb;
+  if (f && f.k === 'bad') {
+    h += `<div class="msg bad" role="alert"><h4>${esc(f.title)}</h4><p>${fmt(f.msg)}</p>${P.q.c ? '<p class="legend">Relis l’encadré « Le contexte » en haut : la clé est souvent dedans.</p>' : ''}
+      <div class="actions"><button class="btn" data-act="retry">Réfléchir encore</button><button class="btn hint" data-act="hint">Un indice</button><button class="btn" data-act="reveal">Voir la réponse</button></div></div>`;
+  }
+  if (f && f.k === 'ok') {
+    h += `<div class="msg ok"><h4>${esc(f.title)} <span class="gain">+${f.add} XP</span></h4>${f.note ? `<p class="legend">${esc(f.note)}</p>` : ''}${f.lvl ? `<p class="lvlup">Nouveau grade : ${esc(f.lvl)} !</p>` : ''}<p>${fmt(P.q.why || '')}</p></div>`;
+  }
+  if (f && f.k === 'rev') {
+    h += `<div class="msg rev"><h4>La réponse</h4>${answerHtml()}<p>${fmt(P.q.why || '')}</p><p class="legend">Elle reviendra dans « Mes erreurs » pour que tu la refasses seul.</p></div>`;
+  }
+  if (P.over) h += `<div class="actions"><button class="btn primary" data-act="next">${nextLabel()}</button></div>`;
+  return h;
+}
+function nextLabel() {
+  if (G.mode === 'ip') return 'Calcul suivant';
+  if (G.lives === 0 || G.i + 1 >= G.list.length) return 'Voir le bilan';
+  return 'Question suivante';
+}
+
+/* ---------- Règles ---------- */
+function autoHint() {
+  const q = P.q, k = P.hints - (q.h ? q.h.length : 0);
+  if (q.t === 'qcm') {
+    const c = P.opts.filter(o => !o.ok && !o.st);
+    if (c.length > 1) { c[Math.floor(Math.random() * c.length)].st = 'elim'; return 'J’ai grisé une mauvaise réponse.'; }
+    return null;
+  }
+  if (q.t === 'cmd') {
+    const miss = P.lastMiss || q.lines.map((_, i) => i), i = miss[k];
+    if (i == null) return null;
+    const first = (Array.isArray(q.lines[i][0]) ? q.lines[i][0][0] : q.lines[i][0]).split(' ');
+    return `Il te faut une ligne pour **${q.lines[i][1]}**. Elle commence par \`${first.slice(0, first.length > 2 ? 2 : 1).join(' ')} …\``;
+  }
+  if (q.t === 'txt') {
+    const a = String(q.ans);
+    if (k === 0) return `La réponse fait ${a.length} caractère${a.length > 1 ? 's' : ''} et commence par « ${a[0]} ».`;
+    if (k === 1 && a.length > 3) return `Début de la réponse : « ${a.slice(0, Math.ceil(a.length / 2))}… »`;
+    return null;
+  }
+  if (q.t === 'ord') { return k < q.items.length - 1 ? `En position ${k + 1} : « ${q.items[k]} ».` : null; }
+  if (q.t === 'mat') {
+    const free = q.pairs.map((p, i) => i).filter(i => !P.locked.has(i));
+    const i = free[k % Math.max(free.length, 1)];
+    return free.length > 1 && k < q.pairs.length - 1 ? `« ${q.pairs[i][0]} » va avec « ${q.pairs[i][1]} ».` : null;
+  }
+  return null;
+}
+function hint() {
+  if (P.over) return;
+  const q = P.q;
+  const t = P.hints < (q.h ? q.h.length : 0) ? q.h[P.hints] : autoHint();
+  if (!t) { toast('Plus d’indice pour celle-ci. Tu peux réessayer ou voir la réponse.'); return; }
+  P.hints++; P.hintLog.push(t); redraw();
+}
+function lose(title, msg) {
+  P.attempts++; G.streak = 0;
+  if (!P.q.gen) { S.fail[P.q.id] = 1; save(); }
+  if (G.lives != null && !P.lifeLost) {
+    P.lifeLost = true; G.lives--;
+    if (G.lives <= 0) { G.lives = 0; reveal(); toast('Plus de vie : voici la réponse.'); return; }
+    msg += ' Tu perds une vie.';
+  }
+  P.fb = { k: 'bad', title, msg };
+  renderPlay(false);
+}
+function win() {
+  const q = P.q;
+  const base = q.gen ? 12 : { qcm: 10, txt: 12, cmd: Math.min(10 + 4 * (q.lines ? q.lines.length : 1), 40), ord: 15, mat: 15 }[q.t];
+  const earned = Math.max(1, Math.round(base * [1, .6, .4, .25][Math.min(P.attempts, 3)] * Math.pow(.8, P.hints)));
+  let add = q.gen ? earned : Math.max(0, earned - (S.done[q.id] || 0));
+  let note = '';
+  if (!q.gen) {
+    if (add < earned) note = add ? `Tu l’avais déjà réussie : seuls les points en plus comptent.` : `Déjà réussie avec ${S.done[q.id]} XP : pas de points en plus, mais ça entraîne.`;
+    S.done[q.id] = Math.max(S.done[q.id] || 0, earned); delete S.fail[q.id];
+  }
+  G.streak++; G.best = Math.max(G.best, G.streak); S.best = Math.max(S.best || 0, G.streak);
+  if (G.streak >= 3 && add > 0) { add += 2; note = (note ? note + ' ' : '') + `Bonus de série ×${G.streak} : +2 XP.`; }
+  const before = rankOf(S.xp).i;
+  S.xp += add; G.gained += add; G.ok++;
+  const after = rankOf(S.xp);
+  const titles = P.attempts || P.hints ? ['Trouvé !', 'C’est bon !', 'Bien rattrapé !'] : ['Parfait !', 'Du premier coup !', 'Impeccable !'];
+  P.fb = { k: 'ok', title: titles[Math.floor(Math.random() * titles.length)], add, note, lvl: after.i > before ? after.name : null };
+  P.over = true; save(); renderPlay(false);
+}
+function reveal() {
+  const q = P.q;
+  P.over = true; P.revealed = true; G.ko++; G.streak = 0;
+  if (!q.gen) S.fail[q.id] = 1;
+  if (q.t === 'ord') { P.seq = q.items.map((t, i) => ({ t, i })); P.pool = []; }
+  if (q.t === 'mat') q.pairs.forEach((p, i) => P.locked.add(i));
+  P.fb = { k: 'rev' }; save(); renderPlay(false);
+}
+function submit() {
+  if (P.over) return;
+  const q = P.q;
+  if (q.t === 'cmd') {
+    if (!P.val.trim()) { toast('Écris au moins une commande.'); return; }
+    const r = evalCmd(q, P.val);
+    P.echo = r.rows; P.lastMiss = r.missing;
+    if (r.ok) return win();
+    const parts = [];
+    if (r.hasBad) parts.push('Les lignes marquées ✗ ne conviennent pas : faute de frappe, mauvais argument ou mauvaise commande.');
+    if (r.hasOrder) parts.push('Une commande marquée ↕ est juste mais arrive trop tôt : ici, l’ordre compte.');
+    if (r.missing.length) parts.push(`Il manque ${r.missing.length} ligne${r.missing.length > 1 ? 's' : ''}.`);
+    return lose('Pas encore…', parts.join(' '));
+  }
+  if (q.t === 'txt') {
+    const r = evalTxt(q, P.val);
+    if (r === null) { toast('Écris une réponse.'); return; }
+    return r ? win() : lose('Ce n’est pas ça.', 'Relis bien la question. Tu peux retenter, demander un indice ou voir la réponse.');
+  }
+  if (q.t === 'ord') {
+    if (P.pool.length) { toast('Place toutes les pièces avant de valider.'); return; }
+    const good = P.seq.filter((it, k) => it.i === k).length;
+    if (good === q.items.length) return win();
+    return lose('Pas le bon ordre.', `${good} pièce${good > 1 ? 's' : ''} sur ${q.items.length} ${good > 1 ? 'sont' : 'est'} à la bonne place. Clique sur une pièce de ta séquence pour la retirer.`);
+  }
+}
+function pickMatch(side, i) {
+  if (P.over || P.locked.has(i)) return;
+  P.flash = null;
+  if (!P.sel || P.sel.side === side) { P.sel = { side, i }; redraw(); return; }
+  const other = P.sel; P.sel = null;
+  if (other.i === i) {
+    P.locked.add(i); P.fb = null;
+    if (P.locked.size === P.q.pairs.length) { P.attempts = Math.min(P.errs, 3); return win(); }
+    redraw(); return;
+  }
+  P.errs++;
+  P.flash = side === 'l' ? { l: i, r: other.i } : { r: i, l: other.i };
+  lose('Ces deux-là ne vont pas ensemble.', 'Réessaie avec une autre paire, ou demande un indice.');
+}
+function next() {
+  if (G.mode === 'ip') { G.list.push(GENS[Math.floor(Math.random() * GENS.length)]); G.i++; return load(); }
+  if (G.lives === 0 || G.i + 1 >= G.list.length) return end();
+  G.i++; load();
+}
+function end() {
+  const lost = G.lives === 0;
+  const title = lost ? 'Plus de vie !' : G.mode === 'defi' ? 'Défi terminé' : G.mode === 'rev' ? 'Révision terminée' : 'Monde terminé';
+  const nextW = G.mode === 'world' ? WORLDS[WORLDS.findIndex(w => w.id === G.back) + 1] : null;
+  $app.innerHTML = topBar() + `<article class="card end"><span class="label">${esc(G.title || '')}</span><h1 style="font-size:clamp(26px,4vw,34px)">${title}</h1>
+    <div class="stats"><div class="stat"><span class="label">XP gagnés</span><b style="color:var(--xp)">+${G.gained}</b></div>
+    <div class="stat"><span class="label">Réussies</span><b>${G.ok}</b></div><div class="stat"><span class="label">Meilleure série</span><b>${G.best}</b></div></div>
+    <p class="muted" style="margin:0">${G.ko ? `${G.ko} réponse${G.ko > 1 ? 's' : ''} vue${G.ko > 1 ? 's' : ''} : elles t’attendent dans « Mes erreurs ».` : 'Aucune réponse dévoilée. Bravo.'}</p>
+    <div class="actions"><button class="btn primary" data-act="again">${G.mode === 'defi' ? 'Nouveau défi' : 'Rejouer'}</button>
+    ${nextW ? `<button class="btn" data-act="world" data-id="${nextW.id}">Monde suivant : ${esc(nextW.name)}</button>` : ''}
+    <button class="btn" data-act="home">Accueil</button></div></article>`;
+}
+function defi() { start(shuffle(shuffle(FIXED).slice(0, 9).concat([GENS[Math.floor(Math.random() * GENS.length)]])), 'defi', 'home', 'Défi éclair'); }
+function playWorld(id, from) { start(QS.filter(q => q.w === id).slice(from || 0), 'world', id, WORLDS.find(w => w.id === id).name); }
+function revision() {
+  const l = Object.keys(S.fail).map(id => QBYID[id]).filter(Boolean);
+  if (!l.length) return home();
+  start(shuffle(l), 'rev', 'home', 'Mes erreurs');
+}
+
+/* ---------- Événements ---------- */
+$app.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const a = b.dataset.act;
+  switch (a) {
+    case 'home': confirmReset = false; home(); scrollTo(0, 0); break;
+    case 'world': world(b.dataset.id); scrollTo(0, 0); break;
+    case 'stage': playWorld(b.dataset.w, +b.dataset.i); scrollTo(0, 0); break;
+    case 'playworld': playWorld(b.dataset.w, 0); scrollTo(0, 0); break;
+    case 'defi': defi(); scrollTo(0, 0); break;
+    case 'ipwork': start([GENS[Math.floor(Math.random() * GENS.length)]], 'ip', 'home', 'Atelier IP'); scrollTo(0, 0); break;
+    case 'rev': revision(); scrollTo(0, 0); break;
+    case 'quit': { const bk = G && G.back; if (bk && bk !== 'home') world(bk); else home(); scrollTo(0, 0); break; }
+    case 'again': if (G.mode === 'defi') defi(); else if (G.mode === 'rev') revision(); else playWorld(G.back, 0); scrollTo(0, 0); break;
+    case 'reset': confirmReset = true; home(); break;
+    case 'resetno': confirmReset = false; home(); break;
+    case 'resetyes': S = { xp: 0, done: {}, fail: {}, best: 0 }; save(); confirmReset = false; home(); toast('Progression remise à zéro.'); break;
+    case 'pick': {
+      const o = P.opts[+b.dataset.i]; if (P.over || o.st) return;
+      if (o.ok) { o.st = 'right'; win(); }
+      else { o.st = 'wrong'; lose('Mauvaise réponse.', 'Je l’ai barrée. Relis la question : tu peux retenter, demander un indice ou voir la réponse.'); }
+      break;
+    }
+    case 'submit': submit(); break;
+    case 'hint': hint(); break;
+    case 'retry': {
+      P.fb = null; redraw();
+      const inp = document.getElementById('ans'); if (inp) { inp.focus(); if (inp.select && P.q.t === 'txt') inp.select(); }
+      break;
+    }
+    case 'reveal': reveal(); break;
+    case 'next': next(); scrollTo(0, 0); break;
+    case 'toseq': { const it = P.pool.splice(+b.dataset.k, 1)[0]; P.seq.push(it); P.fb = null; redraw(); break; }
+    case 'unseq': { const it = P.seq.splice(+b.dataset.k, 1)[0]; P.pool.push(it); P.fb = null; redraw(); break; }
+    case 'clearseq': P.pool = P.pool.concat(P.seq); P.seq = []; P.fb = null; redraw(); break;
+    case 'mpick': pickMatch(b.dataset.side, +b.dataset.i); break;
+  }
+});
+$app.addEventListener('toggle', e => {
+  if (!e.target.classList || !e.target.classList.contains('ctxbox')) return;
+  ctxOpen = e.target.open; try { localStorage.setItem('reseau-quest-ctx', ctxOpen ? '1' : '0'); } catch (x) { }
+}, true);
+$app.addEventListener('input', e => { if (e.target.id === 'ans' && P) P.val = e.target.value; });
+$app.addEventListener('keydown', e => {
+  if (e.target.id !== 'ans' || !P || P.over) return;
+  if (e.key !== 'Enter') return;
+  const single = P.q.t === 'txt' || (P.q.t === 'cmd' && P.q.lines.length === 1);
+  if (e.ctrlKey || e.metaKey || (single && !e.shiftKey)) { e.preventDefault(); P.val = e.target.value; submit(); }
+});
+home();
+}</script></body></html>
