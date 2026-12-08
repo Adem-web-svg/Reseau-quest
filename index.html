@@ -105,7 +105,8 @@ button{font:inherit;color:inherit}
 .lives{font-size:16px;letter-spacing:2px;color:var(--bad)}
 .streak{font:600 12px/1 var(--f-mono);color:var(--xp)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,26px);display:grid;gap:16px}
-.card>*,#body,#fb,.termbox{min-width:0}
+.card>*,#body,#fb,.fb>*,.msg>*,.termbox{min-width:0}
+code{overflow-wrap:anywhere}
 .qhead{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .qtext{font:500 clamp(17px,2.3vw,20px)/1.4 var(--f-display);margin:0;text-wrap:pretty}
 .term{background:var(--term-bg);color:var(--term-fg);font:13px/1.55 var(--f-mono);border-radius:9px;padding:12px 14px;overflow-x:auto;white-space:pre;margin:0}
@@ -207,7 +208,7 @@ const RE_IFP_NUM = new RegExp('^' + IFP + '(\\d.*)$');
 
 function canonTokens(s) {
   s = (s || '').toLowerCase().trim();
-  s = s.replace(/^[a-z0-9_.-]+(\([a-z0-9\/.-]+\))?[#>]\s*/, '');
+  s = s.replace(/^[a-z0-9_.-]+(\([a-z0-9\/.-]+\))?[#>]\s*/, '').replace(/^ps [a-z]:\\[^>]*>\s*/, '').replace(/["'«»“”]/g, '');
   s = s.replace(/\s*\|\s*/g, ' | ').replace(/\s*,\s*/g, ',');
   s = s.replace(/(\d)\s*-\s*(?=\d|fa|gi|g\d|f\d)/g, '$1-');
   const t = s.split(/\s+/).filter(Boolean), out = [];
@@ -327,6 +328,7 @@ const WORLDS = [
   { id: 'ip', name: 'Adressage IPv4', tag: 'Bases', blurb: 'Masques, CIDR, sous-réseaux, adresses privées.' },
   { id: 'modele', name: 'Modèles & protocoles', tag: 'Bases', blurb: 'OSI, TCP/IP, ports, ARP, TCP vs UDP.' },
   { id: 'systemes', name: 'Windows & Linux', tag: 'Intermédiaire', blurb: 'Active Directory, GPO, commandes Linux, GLPI.' },
+  { id: 'ad', name: 'Active Directory', tag: 'Intermédiaire', blurb: 'Contrôleur de domaine, DNS, groupes AGDLP, GPO, PowerShell.' },
   { id: 'ipv6', name: 'IPv6', tag: 'Intermédiaire', blurb: 'Écriture, types d’adresses, SLAAC, config Cisco.' },
   { id: 'nat', name: 'NAT & ACL', tag: 'Avancé', blurb: 'PAT, NAT statique, ACL standard et étendues.' },
   { id: 'stp', name: 'Commutation avancée', tag: 'Avancé', blurb: 'STP, PortFast, EtherChannel, switch de niveau 3.' },
@@ -1235,6 +1237,166 @@ qcm('c8', 'secu',
   'On sépare le réseau en zones de confiance différentes, avec un pare-feu entre elles.',
   'Une DMZ, c’est…', ['Une zone isolée où l’on place les serveurs accessibles depuis Internet', 'Le VLAN de management', 'Un câble croisé', 'Une ACL standard'],
   'Si un serveur web de la DMZ est piraté, le pare-feu empêche l’attaquant d’atteindre le réseau interne.');
+
+
+/* =================== Active Directory =================== */
+qcm('ad1', 'ad',
+  '**Active Directory Domain Services** (AD DS) est l’annuaire de Microsoft : il contient les comptes utilisateurs, les ordinateurs, les groupes et les règles du domaine. Le serveur qui héberge cet annuaire s’appelle un **contrôleur de domaine** (DC, Domain Controller).',
+  'Quel est le rôle d’un contrôleur de domaine ?',
+  ['Héberger l’annuaire AD et authentifier les utilisateurs et les ordinateurs du domaine', 'Distribuer les adresses IP du réseau', 'Héberger le site web de l’entreprise', 'Faire les sauvegardes des postes'],
+  'Quand un utilisateur ouvre sa session sur un poste du domaine, c’est le DC qui vérifie son identifiant et son mot de passe (protocole Kerberos). Le DC applique aussi les GPO. Il héberge souvent le DNS, et parfois le DHCP, mais ce sont des rôles séparés.');
+ord('ad2', 'ad',
+  'AD s’organise en niveaux emboîtés. La **forêt** est le plus grand ensemble. Elle contient un ou plusieurs **arbres**, chaque arbre contient des **domaines** (exemple.local), et dans un domaine on range les objets dans des **unités d’organisation** (OU).',
+  'Remets ces éléments du plus grand au plus petit.', ['Forêt', 'Arbre', 'Domaine', 'Unité d’organisation (OU)'],
+  'Dans un petit réseau d’entreprise ou de BTS, on a souvent une forêt avec un seul arbre et un seul domaine. Le premier domaine créé s’appelle le domaine racine de la forêt.');
+qcm('ad6', 'ad',
+  'Si le seul contrôleur de domaine tombe en panne, plus personne ne peut ouvrir de session sur le domaine. Les DC d’un même domaine se copient automatiquement leurs modifications : c’est la **réplication**.',
+  'Pourquoi installe-t-on au moins deux contrôleurs de domaine ?',
+  ['Pour la redondance : si un DC tombe, l’autre continue d’authentifier', 'Pour doubler le nombre de comptes possibles', 'Parce qu’un DC ne peut gérer qu’un seul VLAN', 'Pour séparer les utilisateurs et les ordinateurs'],
+  'Les deux DC ont la même copie de l’annuaire grâce à la réplication. On les configure aussi tous les deux comme serveurs DNS sur les postes (DNS principal et DNS secondaire).');
+qcm('ad25', 'ad',
+  'Chaque DC possède un dossier partagé spécial, répliqué entre tous les contrôleurs du domaine. Les postes viennent y lire ce dont ils ont besoin au démarrage et à l’ouverture de session.',
+  'Que contient le dossier **SYSVOL** d’un contrôleur de domaine ?',
+  ['Les fichiers des GPO et les scripts d’ouverture de session', 'Les mots de passe des utilisateurs en clair', 'Les dossiers personnels des utilisateurs', 'Les journaux du pare-feu'],
+  'SYSVOL est partagé sous le nom `\\\\exemple.local\\SYSVOL`. Si la réplication de SYSVOL ne marche pas, les postes peuvent recevoir des GPO différentes selon le DC qui leur répond.');
+qcm('ad8', 'ad',
+  'Le **catalogue global** (GC) est un rôle qu’on peut donner à un DC. Il contient une copie partielle de tous les objets de toute la forêt, pas seulement de son propre domaine.',
+  'À quoi sert le catalogue global ?',
+  ['À rechercher des objets dans toute la forêt et à aider l’ouverture de session', 'À stocker les sauvegardes des DC', 'À distribuer les adresses IP', 'À chiffrer les mots de passe'],
+  'Le premier DC de la forêt est automatiquement catalogue global. Dans un domaine unique, on rend en général tous les DC catalogues globaux.');
+qcm('ad7', 'ad',
+  'Certaines tâches de l’AD ne doivent être faites que par un seul DC à la fois : ce sont les **rôles FSMO** (maîtres d’opérations). Il y en a 5 : deux pour toute la forêt (maître de schéma, maître d’attribution de noms de domaine) et trois par domaine (maître RID, maître d’infrastructure, émulateur PDC).',
+  'Quel rôle FSMO sert de référence horaire du domaine et reçoit en priorité les changements de mot de passe ?',
+  ['L’émulateur PDC', 'Le maître de schéma', 'Le maître RID', 'Le maître d’infrastructure'],
+  'Le maître RID distribue des plages d’identifiants pour créer des objets, le maître de schéma gère la structure de l’annuaire. On voit qui détient les rôles avec `netdom query fsmo`.');
+
+/* --- DNS et intégration des postes --- */
+qcm('ad3', 'ad',
+  'Pour trouver un contrôleur de domaine, un poste interroge le **DNS**. Le DC y enregistre des entrées spéciales de type **SRV** (par exemple `_ldap._tcp.exemple.local`) qui disent « voici le serveur qui fournit l’annuaire ».',
+  'Pourquoi Active Directory ne fonctionne-t-il pas sans DNS ?',
+  ['Les postes trouvent les contrôleurs de domaine grâce aux enregistrements SRV du DNS', 'Le DNS stocke les mots de passe', 'Le DNS distribue les GPO', 'AD utilise le DNS pour chiffrer les sessions'],
+  'C’est pour ça qu’on installe le rôle DNS sur le DC en même temps qu’AD DS. Une zone DNS intégrée à AD est répliquée automatiquement avec l’annuaire.');
+qcm('ad21', 'ad',
+  'Sur un poste membre du domaine, le serveur DNS configuré décide si le poste peut trouver le DC. Une box Internet ou un DNS public ne connaissent pas le domaine interne exemple.local.',
+  'Quel serveur DNS faut-il configurer sur les postes du domaine ?',
+  ['L’adresse IP du contrôleur de domaine (qui fait aussi DNS)', 'L’adresse de la box Internet', '8.8.8.8', 'L’adresse de la passerelle par défaut'],
+  'Le DC, lui, sait résoudre exemple.local. Pour Internet, on configure sur le serveur DNS du DC des **redirecteurs** vers le DNS du fournisseur ou un DNS public.');
+qcm('ad4', 'ad',
+  'Pour joindre un PC au domaine, il faut : le bon nom de domaine, un compte autorisé à ajouter des machines, et surtout que le PC arrive à **trouver le DC**.',
+  'Un PC affiche « Un contrôleur de domaine pour le domaine exemple.local n’a pas pu être contacté ». Il ping pourtant le DC par son adresse IP. Cause la plus probable ?',
+  ['Le DNS du PC ne pointe pas vers le contrôleur de domaine', 'Le compte administrateur est verrouillé', 'Le câble réseau est débranché', 'La GPO par défaut est désactivée'],
+  'Le ping par IP prouve que le réseau fonctionne. Le PC ne trouve simplement pas les enregistrements SRV du domaine. Vérifie avec `ipconfig /all` et `nslookup exemple.local`.');
+cmd('ad20', 'ad',
+  'On peut joindre un poste au domaine en PowerShell avec la cmdlet `Add-Computer`, en précisant le domaine avec `-DomainName`. L’option `-Restart` redémarre le poste à la fin, ce qui est obligatoire pour que l’adhésion prenne effet.',
+  'Joins ce PC au domaine **exemple.local** et redémarre-le.', [
+  [['=add-computer -domainname exemple.local -restart', '=add-computer -domainname exemple.local -credential * -restart', '=add-computer -domainname exemple.local -restart -credential *', '=add-computer exemple.local -restart'], 'la commande Add-Computer']
+], { ctx: 'PS C:\\>', h: ['La cmdlet commence par `Add-`.', 'Le paramètre du domaine est `-DomainName`, et celui du redémarrage `-Restart`.'],
+  reveal: ['Add-Computer -DomainName exemple.local -Restart'],
+  why: 'PowerShell demande un identifiant autorisé à ajouter des ordinateurs au domaine. On peut le donner directement avec `-Credential EXEMPLE\\administrateur`.' });
+qcm('ad5', 'ad',
+  'L’authentification dans AD utilise **Kerberos**, qui fonctionne avec des tickets horodatés. Si l’horloge d’un poste est trop décalée par rapport au DC, les tickets sont refusés.',
+  'Quel décalage d’heure maximum Kerberos tolère-t-il par défaut entre un poste et le DC ?',
+  ['5 minutes', '30 secondes', '1 heure', 'Aucun, l’heure doit être exacte à la seconde'],
+  'Au-delà de 5 minutes, l’ouverture de session échoue avec des erreurs peu claires. Les postes se synchronisent sur les DC, et l’émulateur PDC se synchronise sur une source NTP externe.');
+txt('ad22', 'ad',
+  'Sur un poste du domaine, une variable d’environnement indique quel contrôleur de domaine a authentifié la session en cours. On l’affiche dans l’invite de commandes Windows (cmd).',
+  'Quelle commande affiche le nom du DC qui a validé ta session ?',
+  ['echo %logonserver%', 'set logonserver'], 'echo %logonserver%',
+  'On obtient par exemple `\\\\DC01`. Utile quand on a plusieurs DC et qu’on veut savoir lequel répond. En PowerShell : `$env:LOGONSERVER`.', ['La variable s’appelle LOGONSERVER, entourée de %.']);
+
+/* --- Groupes --- */
+qcm('ad11', 'ad',
+  'AD a deux **types** de groupes : les groupes de **sécurité** et les groupes de **distribution**.',
+  'Quelle est la différence entre les deux ?',
+  ['Un groupe de sécurité peut recevoir des droits sur des ressources, un groupe de distribution sert seulement de liste de diffusion e-mail', 'Un groupe de distribution peut recevoir plus de droits', 'Il n’y a aucune différence', 'Un groupe de sécurité ne peut contenir que des ordinateurs'],
+  'Pour donner l’accès à un dossier partagé ou appliquer un filtrage de GPO, il faut un groupe de sécurité.');
+mat('ad9', 'ad',
+  'En plus du type, chaque groupe a une **étendue** qui dit qui peut en être membre et où il peut recevoir des droits.',
+  'Associe chaque étendue de groupe à son usage.', [
+  ['Global', 'Regrouper des utilisateurs du même domaine (par service, par métier)'],
+  ['Domaine local', 'Recevoir les droits sur une ressource du domaine (dossier, imprimante)'],
+  ['Universel', 'Regrouper des membres venant de plusieurs domaines de la forêt']
+], 'Habitude de nommage courante : GG_Compta pour un groupe global, DL_Compta_RW pour un groupe domaine local qui donne la lecture et l’écriture.');
+ord('ad10', 'ad',
+  'La méthode **AGDLP** est la bonne pratique Microsoft pour donner des droits. On ne donne jamais de droits directement à un utilisateur : on passe par deux niveaux de groupes.',
+  'Remets dans l’ordre la méthode AGDLP.', [
+  'Comptes utilisateurs (A)',
+  'Groupe global (G)',
+  'Groupe domaine local (DL)',
+  'Permission sur la ressource (P)'
+], 'Exemple : alice → GG_Compta → DL_Partage_Compta_RW → droit Modifier sur le dossier Compta. Si une nouvelle comptable arrive, on l’ajoute seulement à GG_Compta.');
+
+/* --- GPO --- */
+qcm('ad18', 'ad',
+  'Les GPO s’héritent : une GPO liée au domaine s’applique aussi à toutes les OU en dessous. Une OU peut **bloquer l’héritage**. Une GPO peut, elle, être marquée **Appliqué** (Enforced).',
+  'Une OU bloque l’héritage. Comment faire quand même appliquer une GPO du domaine à cette OU ?',
+  ['Marquer la GPO comme « Appliqué » (Enforced)', 'Supprimer l’OU', 'Lancer gpupdate /force sur le DC', 'Mettre la GPO en mode distribution'],
+  '« Appliqué » passe outre le blocage d’héritage. On l’utilise pour des règles obligatoires, par exemple la politique de mots de passe ou des réglages de sécurité.');
+qcm('ad19', 'ad',
+  'Une GPO a deux parties : **Configuration ordinateur** (appliquée au démarrage du PC) et **Configuration utilisateur** (appliquée à l’ouverture de session). Chaque partie ne s’applique qu’aux objets du bon type présents dans l’OU.',
+  'Tu règles un fond d’écran dans « Configuration utilisateur » et tu lies la GPO à une OU qui ne contient que des ordinateurs. Que se passe-t-il ?',
+  ['Rien : la partie utilisateur ne s’applique pas, car il n’y a aucun utilisateur dans l’OU', 'Le fond d’écran s’applique à tous les utilisateurs qui se connectent sur ces PC', 'La GPO s’applique à tout le domaine', 'Le DC affiche une erreur et bloque la GPO'],
+  'C’est l’erreur de GPO la plus fréquente. Il faut lier la GPO à l’OU qui contient les comptes utilisateurs. Seule exception : le mode « bouclage » (loopback), qui applique la partie utilisateur selon l’ordinateur.');
+txt('ad17', 'ad',
+  'Quand une GPO ne semble pas s’appliquer, on vérifie sur le poste lui-même la liste des GPO reçues et celles qui ont été filtrées.',
+  'Quelle commande affiche un résumé des GPO appliquées à l’utilisateur et à l’ordinateur ?',
+  ['gpresult /r', 'gpresult/r'], 'gpresult /r',
+  '`gpresult /r` liste les GPO appliquées et celles refusées (filtrage). `gpupdate /force` relance l’application. Pour un rapport détaillé : `gpresult /h rapport.html`.', ['Elle commence par « gp », comme gpupdate.']);
+qcm('ad23', 'ad',
+  'Les règles de mot de passe du domaine (longueur minimale, complexité, durée de vie) et de verrouillage de compte se règlent dans une GPO particulière, liée à la racine du domaine.',
+  'Dans quelle GPO règle-t-on la politique de mots de passe pour tout le domaine ?',
+  ['Default Domain Policy', 'Default Domain Controllers Policy', 'Une GPO liée à l’OU Utilisateurs', 'La stratégie locale de chaque poste'],
+  'La politique de mots de passe classique ne s’applique qu’au niveau du domaine. Pour des règles différentes selon les groupes, on utilise des stratégies de mot de passe affinées (PSO).');
+
+/* --- PowerShell --- */
+cmd('ad24', 'ad',
+  'On installe un contrôleur de domaine en deux étapes : d’abord le **rôle** AD DS, puis la **promotion** du serveur en DC. En PowerShell, le rôle s’installe avec `Install-WindowsFeature`.',
+  'Installe le rôle AD DS avec ses outils d’administration.', [
+  [['=install-windowsfeature ad-domain-services -includemanagementtools', '=install-windowsfeature -name ad-domain-services -includemanagementtools', '=add-windowsfeature ad-domain-services -includemanagementtools'], 'installer le rôle']
+], { ctx: 'PS C:\\>', h: ['Le nom du rôle est `AD-Domain-Services`.', 'Les outils s’ajoutent avec `-IncludeManagementTools`.'],
+  reveal: ['Install-WindowsFeature AD-Domain-Services -IncludeManagementTools'],
+  why: 'Sans `-IncludeManagementTools`, la console « Utilisateurs et ordinateurs Active Directory » et le module PowerShell ActiveDirectory ne sont pas installés.' });
+cmd('ad26', 'ad',
+  'Après le rôle, on promeut le serveur. Pour un tout nouveau domaine dans une nouvelle forêt, la cmdlet est `Install-ADDSForest`. Pour ajouter un DC dans un domaine qui existe déjà, c’est `Install-ADDSDomainController`.',
+  'Crée une nouvelle forêt avec le domaine **exemple.local**.', [
+  [['=install-addsforest -domainname exemple.local', '=install-addsforest -domainname exemple.local -installdns'], 'promouvoir le serveur']
+], { ctx: 'PS C:\\>', h: ['La cmdlet contient « ADDS » et « Forest ».', 'Le domaine se donne avec `-DomainName`.'],
+  reveal: ['Install-ADDSForest -DomainName exemple.local -InstallDns'],
+  why: 'PowerShell demande ensuite le mot de passe du mode restauration (DSRM), puis le serveur redémarre en contrôleur de domaine.' });
+cmd('ad12', 'ad',
+  'Le module PowerShell **ActiveDirectory** a des cmdlets pour chaque type d’objet. Les noms suivent le modèle Verbe-Nom : `New-` pour créer, `Get-` pour lire, `Set-` pour modifier, `Remove-` pour supprimer.',
+  'Crée une OU nommée **Compta** à la racine du domaine.', [
+  [['=new-adorganizationalunit -name compta', '=new-adorganizationalunit compta', '=new-adorganizationalunit -name compta -path dc=exemple,dc=local', '=new-adorganizationalunit -path dc=exemple,dc=local -name compta'], 'créer l’OU']
+], { ctx: 'PS C:\\>', h: ['Verbe `New-`, puis le nom anglais d’une OU : Organizational Unit.', '`New-ADOrganizationalUnit -Name …`'],
+  reveal: ['New-ADOrganizationalUnit -Name Compta'],
+  why: 'Sans `-Path`, l’OU est créée à la racine du domaine. Par défaut, elle est protégée contre la suppression accidentelle.' });
+cmd('ad13', 'ad',
+  'Pour créer un utilisateur dans une OU précise, on donne son chemin LDAP avec `-Path`. Le chemin se lit de l’objet vers la racine : `OU=Compta,DC=exemple,DC=local`.',
+  'Crée l’utilisateur **alice** dans l’OU Compta du domaine exemple.local.', [
+  [['=new-aduser -name alice -path ou=compta,dc=exemple,dc=local', '=new-aduser -path ou=compta,dc=exemple,dc=local -name alice',
+    '=new-aduser -name alice -samaccountname alice -path ou=compta,dc=exemple,dc=local', '=new-aduser -name alice -path ou=compta,dc=exemple,dc=local -samaccountname alice'], 'créer l’utilisateur']
+], { ctx: 'PS C:\\>', h: ['La cmdlet est `New-ADUser`.', 'Le chemin s’écrit OU=Compta,DC=exemple,DC=local (DC = composant du domaine, pas contrôleur).'],
+  reveal: ['New-ADUser -Name alice -Path "OU=Compta,DC=exemple,DC=local"'],
+  why: 'Créé ainsi, le compte est désactivé et sans mot de passe. On ajoute en général `-AccountPassword (Read-Host -AsSecureString) -Enabled $true`.' });
+cmd('ad14', 'ad',
+  'Pour mettre un utilisateur dans un groupe, on utilise `Add-ADGroupMember`. `-Identity` désigne le **groupe**, `-Members` le ou les comptes à ajouter.',
+  'Ajoute **alice** au groupe **GG_Compta**.', [
+  [['=add-adgroupmember -identity gg_compta -members alice', '=add-adgroupmember -members alice -identity gg_compta', '=add-adgroupmember gg_compta alice', '=add-adgroupmember gg_compta -members alice'], 'ajouter le membre']
+], { ctx: 'PS C:\\>', h: ['Verbe `Add-`, puis ADGroupMember.', 'Piège : `-Identity` c’est le groupe, pas l’utilisateur.'],
+  reveal: ['Add-ADGroupMember -Identity GG_Compta -Members alice'],
+  why: 'On vérifie avec `Get-ADGroupMember GG_Compta`. Il existe aussi `Add-ADPrincipalGroupMembership`, qui part de l’utilisateur.' });
+cmd('ad15', 'ad',
+  '`Get-ADUser` affiche un compte. Par défaut il montre seulement quelques propriétés. On ajoute `-Properties *` pour tout voir.',
+  'Affiche le compte **alice**.', [
+  [['=get-aduser alice', '=get-aduser -identity alice', '=get-aduser alice -properties *', '=get-aduser -identity alice -properties *'], 'lire le compte']
+], { ctx: 'PS C:\\>', h: ['Verbe `Get-` pour lire.'], reveal: ['Get-ADUser alice'],
+  why: 'Avec `-Properties *`, on voit par exemple LockedOut, LastLogonDate ou PasswordExpired, très utiles pour le support.' });
+cmd('ad16', 'ad',
+  'Après trop de mauvais mots de passe, la stratégie de verrouillage bloque le compte. C’est une demande très fréquente au support : il faut le **déverrouiller**.',
+  'Déverrouille le compte **alice**.', [
+  [['=unlock-adaccount alice', '=unlock-adaccount -identity alice'], 'déverrouiller']
+], { ctx: 'PS C:\\>', h: ['Le verbe anglais pour « déverrouiller ».', 'La cmdlet se termine par `-ADAccount`.'], reveal: ['Unlock-ADAccount -Identity alice'],
+  why: 'Pour réinitialiser le mot de passe : `Set-ADAccountPassword alice -Reset`. Pour désactiver un compte : `Disable-ADAccount alice`.' });
 
 const QBYID = Object.fromEntries(QS.map(q => [q.id, q]));
 if (typeof module !== 'undefined') module.exports = { WORLDS, QS, QBYID };
